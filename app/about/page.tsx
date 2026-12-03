@@ -8,8 +8,8 @@ export const metadata = {
   description: "Group identity, business structure and corporate leadership.",
   alternates: { canonical: "/about" },
 };
-export default function About() {
-  const c = getSiteContent();
+export default async function About() {
+  const c = await getSiteContent();
   return (
     <>
       <PublicPage label="05 / About" title="About the group">

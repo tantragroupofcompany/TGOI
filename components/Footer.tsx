@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { getSiteContent } from "@/lib/content/site";
 
-export default function Footer() {
-  const { branding, contact, websiteLinks } = getSiteContent();
+export default async function Footer() {
+  const { branding, contact, websiteLinks } = await getSiteContent();
   const year = new Date().getFullYear();
 
   return (

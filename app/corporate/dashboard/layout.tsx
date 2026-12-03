@@ -33,7 +33,7 @@ export default async function CorporateDashboardLayout({
   const session = await getSession();
 
   if (!session) {
-    recordActivity("UNAUTHORIZED_ACCESS", null);
+    await recordActivity("UNAUTHORIZED_ACCESS", null);
     redirect("/corporate/login");
   }
 

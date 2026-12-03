@@ -6,7 +6,8 @@ import type { MetadataRoute } from "next";
  * Only public pages are listed; corporate/dashboard routes are never exposed.
  */
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://tantragroupofindustries.online";
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  "https://www.tantragroupofindustries.online";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();

@@ -1,7 +1,7 @@
 // Operator-only. Pipe a password from a secret manager to stdin.
 // node scripts/corporate-account.mjs create email username ROLE "Display name"
 // node scripts/corporate-account.mjs reset email (after offline identity verification)
-import { DatabaseSync } from "node:sqlite";
+import { operatorDb } from "./operator-db.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
@@ -16,9 +16,9 @@ const password = readFileSync(0, "utf8").replace(/\r?\n$/, "");
 if (password.length < 14 || Buffer.byteLength(password) > 72)
   throw Error("Use at least 14 characters and at most 72 bytes.");
 const path = (process.env.DATABASE_URL || "data/tgoi.db").replace(/^file:/, "");
-const db = new DatabaseSync(path);
+const db = await operatorDb(path);
 const hash = await bcrypt.hash(password, 12);
-db.exec("BEGIN IMMEDIATE");
+await db.exec("BEGIN IMMEDIATE");
 const now = Date.now();
 try {
   let id;
@@ -30,45 +30,51 @@ try {
     )
       throw Error("Invalid account fields.");
     id = randomUUID();
-    db.prepare(
-      "INSERT INTO corporate_users(id,name,email,username,password_hash,role,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
-    ).run(
-      id,
-      name,
-      email.toLowerCase(),
-      username.toLowerCase(),
-      hash,
-      role,
-      now,
-      now,
-    );
+    await db
+      .prepare(
+        "INSERT INTO corporate_users(id,name,email,username,password_hash,role,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
+      )
+      .run(
+        id,
+        name,
+        email.toLowerCase(),
+        username.toLowerCase(),
+        hash,
+        role,
+        now,
+        now,
+      );
   } else {
-    const account = db
+    const account = await db
       .prepare(
         "SELECT id FROM corporate_users WHERE lower(email)=? AND is_active=1",
       )
       .get(email.toLowerCase());
     if (!account) throw Error("No active account.");
     id = account.id;
-    db.prepare(
-      "UPDATE corporate_users SET password_hash=?,updated_at=? WHERE id=?",
-    ).run(hash, now, id);
-    db.prepare("DELETE FROM corporate_sessions WHERE user_id=?").run(id);
+    await db
+      .prepare(
+        "UPDATE corporate_users SET password_hash=?,updated_at=? WHERE id=?",
+      )
+      .run(hash, now, id);
+    await db.prepare("DELETE FROM corporate_sessions WHERE user_id=?").run(id);
   }
-  db.prepare(
-    "INSERT INTO activity_logs(id,timestamp,action,module,target,status) VALUES(?,?,?,?,?,?)",
-  ).run(
-    randomUUID(),
-    now,
-    "ACCOUNT_" + operation.toUpperCase(),
-    "SECURITY",
-    id,
-    "SUCCESS",
-  );
-  db.exec("COMMIT");
+  await db
+    .prepare(
+      "INSERT INTO activity_logs(id,timestamp,action,module,target,status) VALUES(?,?,?,?,?,?)",
+    )
+    .run(
+      randomUUID(),
+      now,
+      "ACCOUNT_" + operation.toUpperCase(),
+      "SECURITY",
+      id,
+      "SUCCESS",
+    );
+  await db.exec("COMMIT");
 } catch (e) {
-  db.exec("ROLLBACK");
+  await db.exec("ROLLBACK");
   throw e;
 } finally {
-  db.close();
+  await db.close();
 }

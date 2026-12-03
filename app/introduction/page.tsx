@@ -6,8 +6,8 @@ export const metadata = {
   description: "Our purpose, vision, mission and business philosophy.",
   alternates: { canonical: "/introduction" },
 };
-export default function Introduction() {
-  const c = getSiteContent();
+export default async function Introduction() {
+  const c = await getSiteContent();
   return (
     <PublicPage label="03 / Introduction" title="Our purpose">
       <Published section="Introduction" />

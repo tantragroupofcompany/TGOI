@@ -8,8 +8,8 @@ export const metadata = {
     "Group profile, business divisions and published company announcements.",
   alternates: { canonical: "/company" },
 };
-export default function Company() {
-  const c = getSiteContent();
+export default async function Company() {
+  const c = await getSiteContent();
   return (
     <PublicPage label="02 / Company" title="The group portfolio">
       <h2>Tantra Group of Industries</h2>

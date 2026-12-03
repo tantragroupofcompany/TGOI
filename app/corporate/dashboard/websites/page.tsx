@@ -10,6 +10,9 @@ export const dynamic = "force-dynamic";
 export default async function WebsitesManagementPage() {
   const allowed = await pageHasModulePermission("WEBSITE_MANAGEMENT");
   if (!allowed) return <AccessDenied />;
-  const companies = listCompanies().map((c) => ({ id: c.id, name: c.name }));
+  const companies = (await listCompanies()).map((c) => ({
+    id: c.id,
+    name: c.name,
+  }));
   return <WebsiteManager companies={companies} />;
 }

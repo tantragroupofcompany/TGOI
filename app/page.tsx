@@ -24,8 +24,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function HomePage() {
-  const content = getSiteContent();
+export default async function HomePage() {
+  const content = await getSiteContent();
 
   return (
     <>

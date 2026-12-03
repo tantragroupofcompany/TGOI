@@ -6,7 +6,8 @@ import "./globals.css";
 
 export const dynamic = "force-dynamic";
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://tantragroupofindustries.online";
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  "https://www.tantragroupofindustries.online";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -29,12 +30,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const content = getSiteContent();
+  const content = await getSiteContent();
 
   return (
     <html lang="en">

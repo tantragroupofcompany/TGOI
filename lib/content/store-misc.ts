@@ -7,18 +7,25 @@ import type {
   BrandingRecord,
   SettingsRecord,
 } from "@/lib/content/types";
-import { validateWebsiteLink, validateContact, validateBranding } from "@/lib/content/validators";
+import {
+  validateWebsiteLink,
+  validateContact,
+  validateBranding,
+} from "@/lib/content/validators";
 import { isOneOf, optionalString } from "@/lib/validation/content";
-import { recordActivity, type ActivityAction } from "@/lib/security/activity-log";
+import {
+  recordActivity,
+  type ActivityAction,
+} from "@/lib/security/activity-log";
 import type { Actor } from "@/lib/content/store";
 
-function log(
+async function log(
   action: ActivityAction,
   actor: Actor,
   module: string,
-  target?: string
-): void {
-  recordActivity(action, actor.userId, {
+  target?: string,
+): Promise<void> {
+  await recordActivity(action, actor.userId, {
     userName: actor.name,
     role: actor.role,
     module,
@@ -48,23 +55,29 @@ function mapWebsiteLinkRow(row: DbRow): WebsiteLinkRecord {
   };
 }
 
-export function listWebsiteLinks(): WebsiteLinkRecord[] {
+export async function listWebsiteLinks(): Promise<WebsiteLinkRecord[]> {
   const handle = getDb();
-  const rows = handle
-    .prepare("SELECT * FROM website_links ORDER BY display_order ASC, label ASC")
-    .all() as DbRow[];
+  const rows = (await handle
+    .prepare(
+      "SELECT * FROM website_links ORDER BY display_order ASC, label ASC",
+    )
+    .all()) as DbRow[];
   return rows.map(mapWebsiteLinkRow);
 }
 
-export function getWebsiteLink(id: string): WebsiteLinkRecord | null {
+export async function getWebsiteLink(
+  id: string,
+): Promise<WebsiteLinkRecord | null> {
   const handle = getDb();
-  const row = handle.prepare("SELECT * FROM website_links WHERE id = ?").get(id) as DbRow | undefined;
+  const row = (await handle
+    .prepare("SELECT * FROM website_links WHERE id = ?")
+    .get(id)) as DbRow | undefined;
   return row ? mapWebsiteLinkRow(row) : null;
 }
 
 export async function createWebsiteLink(
   input: unknown,
-  actor: Actor
+  actor: Actor,
 ): Promise<WebsiteLinkRecord> {
   const validated = validateWebsiteLink(input);
   if (!validated.ok) throw new Error(validated.error);
@@ -73,52 +86,87 @@ export async function createWebsiteLink(
   const handle = getDb();
   const id = randomUUID();
   const ts = now();
-  handle
+  await handle
     .prepare(
       `INSERT INTO website_links (id, company_id, url, label, display_order, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, d.companyId || null, d.url, d.label, d.displayOrder, d.isActive ? 1 : 0, ts, ts);
-  const created = getWebsiteLink(id);
+    .run(
+      id,
+      d.companyId || null,
+      d.url,
+      d.label,
+      d.displayOrder,
+      d.isActive ? 1 : 0,
+      ts,
+      ts,
+    );
+  const created = await getWebsiteLink(id);
   if (!created) throw new Error("Failed to create website link.");
-  log("WEBSITE_LINK_CREATED", actor, "WEBSITE_MANAGEMENT", created.label || created.url);
+  await log(
+    "WEBSITE_LINK_CREATED",
+    actor,
+    "WEBSITE_MANAGEMENT",
+    created.label || created.url,
+  );
   return created;
 }
 
 export async function updateWebsiteLink(
   id: string,
   input: unknown,
-  actor: Actor
+  actor: Actor,
 ): Promise<WebsiteLinkRecord | null> {
   const validated = validateWebsiteLink(input);
   if (!validated.ok) throw new Error(validated.error);
   const d = validated.data;
 
   const handle = getDb();
-  const existing = handle.prepare("SELECT * FROM website_links WHERE id = ?").get(id) as
-    | DbRow
-    | undefined;
+  const existing = (await handle
+    .prepare("SELECT * FROM website_links WHERE id = ?")
+    .get(id)) as DbRow | undefined;
   if (!existing) return null;
 
-  handle
+  await handle
     .prepare(
       `UPDATE website_links SET company_id = ?, url = ?, label = ?, display_order = ?, is_active = ?, updated_at = ?
-       WHERE id = ?`
+       WHERE id = ?`,
     )
-    .run(d.companyId || null, d.url, d.label, d.displayOrder, d.isActive ? 1 : 0, now(), id);
-  const updated = getWebsiteLink(id);
-  log("WEBSITE_LINK_UPDATED", actor, "WEBSITE_MANAGEMENT", updated?.label || id);
+    .run(
+      d.companyId || null,
+      d.url,
+      d.label,
+      d.displayOrder,
+      d.isActive ? 1 : 0,
+      now(),
+      id,
+    );
+  const updated = await getWebsiteLink(id);
+  await log(
+    "WEBSITE_LINK_UPDATED",
+    actor,
+    "WEBSITE_MANAGEMENT",
+    updated?.label || id,
+  );
   return updated;
 }
 
-export async function deleteWebsiteLink(id: string, actor: Actor): Promise<boolean> {
+export async function deleteWebsiteLink(
+  id: string,
+  actor: Actor,
+): Promise<boolean> {
   const handle = getDb();
-  const existing = handle.prepare("SELECT * FROM website_links WHERE id = ?").get(id) as
-    | DbRow
-    | undefined;
+  const existing = (await handle
+    .prepare("SELECT * FROM website_links WHERE id = ?")
+    .get(id)) as DbRow | undefined;
   if (!existing) return false;
-  handle.prepare("DELETE FROM website_links WHERE id = ?").run(id);
-  log("WEBSITE_LINK_DELETED", actor, "WEBSITE_MANAGEMENT", String(existing.label || existing.url));
+  await handle.prepare("DELETE FROM website_links WHERE id = ?").run(id);
+  await log(
+    "WEBSITE_LINK_DELETED",
+    actor,
+    "WEBSITE_MANAGEMENT",
+    String(existing.label || existing.url),
+  );
   return true;
 }
 
@@ -143,24 +191,29 @@ function mapContactRow(row: DbRow): ContactRecord {
   };
 }
 
-export function getContact(): ContactRecord {
+export async function getContact(): Promise<ContactRecord> {
   const handle = getDb();
-  const row = handle.prepare("SELECT * FROM contact_details WHERE id = 1").get() as DbRow | undefined;
+  const row = (await handle
+    .prepare("SELECT * FROM contact_details WHERE id = 1")
+    .get()) as DbRow | undefined;
   return row ? mapContactRow(row) : ({} as ContactRecord);
 }
 
-export async function updateContact(input: unknown, actor: Actor): Promise<ContactRecord> {
+export async function updateContact(
+  input: unknown,
+  actor: Actor,
+): Promise<ContactRecord> {
   const validated = validateContact(input);
   if (!validated.ok) throw new Error(validated.error);
   const d = validated.data;
 
   const handle = getDb();
-  handle
+  await handle
     .prepare(
       `UPDATE contact_details SET
         email = ?, phone = ?, address = ?, website = ?, office_hours = ?,
         instagram = ?, facebook = ?, linkedin = ?, youtube = ?, note = ?, notice = ?, updated_at = ?
-       WHERE id = 1`
+       WHERE id = 1`,
     )
     .run(
       d.email,
@@ -174,10 +227,10 @@ export async function updateContact(input: unknown, actor: Actor): Promise<Conta
       d.youtube,
       d.note,
       d.notice,
-      now()
+      now(),
     );
-  log("CONTACT_UPDATED", actor, "CONTACT_MANAGEMENT", d.email);
-  return getContact();
+  await log("CONTACT_UPDATED", actor, "CONTACT_MANAGEMENT", d.email);
+  return await getContact();
 }
 /* ------------------------------------------------------------------------ */
 /* Branding                                                                 */
@@ -194,27 +247,39 @@ function mapBrandingRow(row: DbRow): BrandingRecord {
   };
 }
 
-export function getBranding(): BrandingRecord {
+export async function getBranding(): Promise<BrandingRecord> {
   const handle = getDb();
-  const row = handle.prepare("SELECT * FROM branding WHERE id = 1").get() as DbRow | undefined;
+  const row = (await handle
+    .prepare("SELECT * FROM branding WHERE id = 1")
+    .get()) as DbRow | undefined;
   return row ? mapBrandingRow(row) : ({} as BrandingRecord);
 }
 
-export async function updateBranding(input: unknown, actor: Actor): Promise<BrandingRecord> {
+export async function updateBranding(
+  input: unknown,
+  actor: Actor,
+): Promise<BrandingRecord> {
   const validated = validateBranding(input);
   if (!validated.ok) throw new Error(validated.error);
   const d = validated.data;
 
   const handle = getDb();
-  handle
+  await handle
     .prepare(
       `UPDATE branding SET
         company_name = ?, short_name = ?, tagline = ?, logo_path = ?, favicon_path = ?, updated_at = ?
-       WHERE id = 1`
+       WHERE id = 1`,
     )
-    .run(d.companyName, d.shortName, d.tagline, d.logoPath, d.faviconPath, now());
-  log("BRANDING_UPDATED", actor, "BRANDING_MANAGEMENT", d.companyName);
-  return getBranding();
+    .run(
+      d.companyName,
+      d.shortName,
+      d.tagline,
+      d.logoPath,
+      d.faviconPath,
+      now(),
+    );
+  await log("BRANDING_UPDATED", actor, "BRANDING_MANAGEMENT", d.companyName);
+  return await getBranding();
 }
 
 /* ------------------------------------------------------------------------ */
@@ -229,9 +294,11 @@ const SETTING_KEYS = [
   "contentDisplay",
 ] as const;
 
-export function getSettings(): SettingsRecord {
+export async function getSettings(): Promise<SettingsRecord> {
   const handle = getDb();
-  const rows = handle.prepare("SELECT key, value FROM settings").all() as DbRow[];
+  const rows = (await handle
+    .prepare("SELECT key, value FROM settings")
+    .all()) as DbRow[];
   const map = new Map(rows.map((r) => [String(r.key), String(r.value ?? "")]));
   return {
     websiteName: map.get("websiteName") ?? "",
@@ -242,8 +309,13 @@ export function getSettings(): SettingsRecord {
   };
 }
 
-export async function updateSettings(input: unknown, actor: Actor): Promise<SettingsRecord> {
-  const record = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
+export async function updateSettings(
+  input: unknown,
+  actor: Actor,
+): Promise<SettingsRecord> {
+  const record = (
+    typeof input === "object" && input !== null ? input : {}
+  ) as Record<string, unknown>;
   const websiteName = optionalString(record.websiteName, 120);
   if (!websiteName) throw new Error("Website name is required.");
 
@@ -261,11 +333,11 @@ export async function updateSettings(input: unknown, actor: Actor): Promise<Sett
 
   const handle = getDb();
   const upsert = handle.prepare(
-    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
   );
   for (const key of SETTING_KEYS) {
-    upsert.run(key, String(d[key]));
+    await upsert.run(key, String(d[key]));
   }
-  log("SETTINGS_UPDATED", actor, "SETTINGS", d.websiteName);
-  return getSettings();
+  await log("SETTINGS_UPDATED", actor, "SETTINGS", d.websiteName);
+  return await getSettings();
 }

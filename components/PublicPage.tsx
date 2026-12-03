@@ -24,12 +24,12 @@ export function PublicPage({
     </>
   );
 }
-export function Published({ section }: { section: string }) {
-  const rows = getDb()
+export async function Published({ section }: { section: string }) {
+  const rows = (await getDb()
     .prepare(
       "SELECT title,body,image FROM editorial WHERE section=? AND published=1 ORDER BY updated_at DESC LIMIT 100",
     )
-    .all(section) as DbRow[];
+    .all(section)) as DbRow[];
   return (
     <>
       {rows.map((r, i) => (

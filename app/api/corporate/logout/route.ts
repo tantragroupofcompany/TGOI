@@ -11,6 +11,6 @@ export const runtime = "nodejs";
  */
 export async function POST() {
   await destroySession();
-  recordActivity("LOGOUT", null);
+  await recordActivity("LOGOUT", null);
   return NextResponse.json({ ok: true });
 }

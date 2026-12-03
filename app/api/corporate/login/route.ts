@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   const ip = getIp(req);
 
   // Reasonable brute-force protection.
-  if (isRateLimited(ip)) {
+  if (await isRateLimited(ip)) {
     return NextResponse.json(
       { error: "Too many login attempts. Please try again later." },
       { status: 429 },
@@ -39,11 +39,11 @@ export async function POST(req: NextRequest) {
   // Input validation (server-side, never trusted client input).
   const validated = validateCorporateLoginInput(body);
   if (!validated.ok) {
-    recordAttempt(ip);
+    await recordAttempt(ip);
     return NextResponse.json({ error: GENERIC_LOGIN_ERROR }, { status: 400 });
   }
 
-  recordAttempt(ip);
+  await recordAttempt(ip);
 
   const result = await authenticateCorporateUser({
     accessCode: validated.data.accessCode,
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
     role: result.role,
     email: result.email,
   });
-  resetAttempts(ip);
+  await resetAttempts(ip);
 
   return NextResponse.json({
     ok: true,

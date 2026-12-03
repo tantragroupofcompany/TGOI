@@ -67,12 +67,14 @@ export async function createSession(input: {
   const token = generateToken();
   const issuedAt = Date.now();
   const db = getDb();
-  db.prepare("DELETE FROM corporate_sessions WHERE expires_at <= ?").run(
-    issuedAt,
-  );
-  db.prepare(
-    "INSERT INTO corporate_sessions(digest,user_id,created_at,expires_at) VALUES(?,?,?,?)",
-  ).run(digest(token), input.userId, issuedAt, issuedAt + SESSION_TTL_MS);
+  await db
+    .prepare("DELETE FROM corporate_sessions WHERE expires_at <= ?")
+    .run(issuedAt);
+  await db
+    .prepare(
+      "INSERT INTO corporate_sessions(digest,user_id,created_at,expires_at) VALUES(?,?,?,?)",
+    )
+    .run(digest(token), input.userId, issuedAt, issuedAt + SESSION_TTL_MS);
 
   const cookieStore = await cookies();
   cookieStore.set(CORPORATE_SESSION_COOKIE, token, {
@@ -99,7 +101,7 @@ export async function getSession(): Promise<CorporateSession | null> {
   const db = getDb();
   const key = digest(token);
   const now = Date.now();
-  const row = db
+  const row = await db
     .prepare(
       `SELECT u.id,u.name,u.email,u.role,s.created_at,s.expires_at
     FROM corporate_sessions s JOIN corporate_users u ON u.id=s.user_id
@@ -110,10 +112,9 @@ export async function getSession(): Promise<CorporateSession | null> {
   let expiresAt = Number(row.expires_at);
   if (expiresAt - now <= SESSION_REFRESH_WINDOW_MS) {
     expiresAt = now + SESSION_TTL_MS;
-    db.prepare("UPDATE corporate_sessions SET expires_at=? WHERE digest=?").run(
-      expiresAt,
-      key,
-    );
+    await db
+      .prepare("UPDATE corporate_sessions SET expires_at=? WHERE digest=?")
+      .run(expiresAt, key);
   }
   return {
     userId: String(row.id),
@@ -133,7 +134,7 @@ export async function destroySession(): Promise<void> {
   const cookieStore = await cookies();
   const token = cookieStore.get(CORPORATE_SESSION_COOKIE)?.value;
   if (token) {
-    getDb()
+    await getDb()
       .prepare("DELETE FROM corporate_sessions WHERE digest=?")
       .run(digest(token));
   }

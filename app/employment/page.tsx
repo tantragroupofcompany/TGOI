@@ -10,12 +10,12 @@ export const metadata = {
     "Explore current vacancies and apply for positions with the group.",
   alternates: { canonical: "/employment" },
 };
-export default function Employment() {
-  const jobs = getDb()
+export default async function Employment() {
+  const jobs = (await getDb()
     .prepare(
       "SELECT * FROM jobs WHERE published=1 AND archived=0 ORDER BY created_at DESC",
     )
-    .all() as DbRow[];
+    .all()) as DbRow[];
   return (
     <PublicPage label="04 / Employment" title="Careers with the group">
       <p>

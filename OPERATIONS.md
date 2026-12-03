@@ -6,7 +6,13 @@ Use Node 24 and the committed npm lockfile. Install with `npm ci`. Run `npm run 
 
 ## Data and accounts
 
-Set DATABASE_URL to a private, persistent SQLite file path, e.g. file:/srv/tgoi/data/site.db. Keep the database, WAL files and backups outside public assets. Migrations create a SQLite snapshot before changing an existing database. Stop all writers before restoring a backup. Keep encrypted off-site backups and set a retention policy for enquiries, applications and migration snapshots. Media assets require persistent storage at public/uploads. A stock Vercel Function filesystem is not suitable for either store. Configure and verify durable storage before connecting a production domain.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:6b430f3d9be43a3b1e02436a9a74177df80ae2f51c64cf2fff257d28ed173d71 -->
+
+For local SQLite use a private database path and keep backups outside public assets. For Vercel production use managed PostgreSQL and private S3-compatible object storage. Follow [the cutover runbook](CUTOVER.md) to preserve existing records and files, verify backups and provision the correct deployment.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Set CORPORATE_ACCESS_CODE using your secret manager. Set NEXT_PUBLIC_SITE_URL to the verified production origin. Do not deploy template credentials. Start the app and visit the home page once to initialize a new database. Run the following operator commands from the same checkout using the same DATABASE_URL. Pipe the new password from a secret manager over stdin; never use a command-line password. Each executive must have their own identity.
 

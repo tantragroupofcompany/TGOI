@@ -40,14 +40,14 @@ const shortRoleFromKey = (roleKey: string): string => {
   return shortRoleLabel(roleKey);
 };
 
-export function readFromDatabase(): SiteContent {
+export async function readFromDatabase(): Promise<SiteContent> {
   const handle = getDb();
 
-  const leadershipRows = handle
+  const leadershipRows = (await handle
     .prepare(
       "SELECT * FROM leadership_members WHERE is_active = 1 ORDER BY display_order ASC, full_name ASC",
     )
-    .all() as DbRow[];
+    .all()) as DbRow[];
 
   const leaderProfiles: PublicLeaderProfile[] = leadershipRows
     .filter((row) => !String(row.full_name).includes("["))
@@ -73,11 +73,11 @@ export function readFromDatabase(): SiteContent {
       introduction: String(row.short_intro ?? ""),
     }));
 
-  const companyRows = handle
+  const companyRows = (await handle
     .prepare(
       "SELECT * FROM companies WHERE is_active = 1 ORDER BY display_order ASC, name ASC",
     )
-    .all() as DbRow[];
+    .all()) as DbRow[];
 
   const companies: PublicCompany[] = [];
   for (const row of companyRows) {
@@ -103,9 +103,9 @@ export function readFromDatabase(): SiteContent {
 
   const featuredCompanies = companies.filter((c) => c.featured);
 
-  const contactRow = handle
+  const contactRow = (await handle
     .prepare("SELECT * FROM contact_details WHERE id = 1")
-    .get() as DbRow | undefined;
+    .get()) as DbRow | undefined;
 
   const contact: PublicContact = {
     email: String(contactRow?.email ?? fallbackContent.contact.email),
@@ -130,15 +130,15 @@ export function readFromDatabase(): SiteContent {
   if (contact.address.includes("Placeholder")) contact.address = "";
   if (contact.officeHours.includes("Placeholder")) contact.officeHours = "";
   if (contact.website === "https://www.tantragroup.com") contact.website = "";
-  const brandingRow = handle
+  const brandingRow = (await handle
     .prepare("SELECT * FROM branding WHERE id = 1")
-    .get() as DbRow | undefined;
+    .get()) as DbRow | undefined;
 
-  const linkRows = handle
+  const linkRows = (await handle
     .prepare(
       "SELECT * FROM website_links WHERE is_active = 1 ORDER BY display_order ASC, label ASC",
     )
-    .all() as DbRow[];
+    .all()) as DbRow[];
 
   const companyNameById = new Map(
     companyRows.map((r) => [String(r.id), String(r.name ?? "")]),
@@ -160,9 +160,9 @@ export function readFromDatabase(): SiteContent {
     });
 
   const settingsMap = new Map(
-    (handle.prepare("SELECT key, value FROM settings").all() as DbRow[]).map(
-      (r) => [String(r.key), String(r.value ?? "")],
-    ),
+    (
+      (await handle.prepare("SELECT key, value FROM settings").all()) as DbRow[]
+    ).map((r) => [String(r.key), String(r.value ?? "")]),
   );
 
   return {
@@ -205,6 +205,6 @@ export function readFromDatabase(): SiteContent {
   };
 }
 
-export function getSiteContent(): SiteContent {
-  return readFromDatabase();
+export async function getSiteContent(): Promise<SiteContent> {
+  return await readFromDatabase();
 }

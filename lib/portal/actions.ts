@@ -1,8 +1,9 @@
 "use server";
+import { objectStorage, putObject, deleteObject } from "@/lib/storage/objects";
 import { randomUUID, createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { getDb } from "@/lib/db";
+import { transaction, getDb } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/guards";
 import {
   sections,
@@ -40,10 +41,12 @@ export async function submitPublic(_prev: unknown, f: FormData) {
     const key = createHash("sha256")
       .update(String(ip) + ":" + job)
       .digest("hex");
-    db.prepare("DELETE FROM submission_limits WHERE start<?").run(now - 900000);
-    const limit = db
+    await db
+      .prepare("DELETE FROM submission_limits WHERE start<?")
+      .run(now - 900000);
+    const limit = await db
       .prepare(
-        "INSERT INTO submission_limits VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count",
+        "INSERT INTO submission_limits VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET count=submission_limits.count+1 RETURNING count",
       )
       .get(key, now);
     if (Number(limit?.count) > 15)
@@ -62,11 +65,11 @@ export async function submitPublic(_prev: unknown, f: FormData) {
     if (job) {
       const id = field(f, "job");
       if (
-        !db
+        !(await db
           .prepare(
             "SELECT id FROM jobs WHERE id=? AND published=1 AND archived=0",
           )
-          .get(id)
+          .get(id))
       )
         throw new Invalid("This position is no longer open.");
       const file = f.get("resume");
@@ -95,36 +98,58 @@ export async function submitPublic(_prev: unknown, f: FormData) {
         )
       )
         throw new Invalid("Resume contains unsupported binary content.");
-      db.prepare(
-        "INSERT INTO applications(id,job_id,name,email,mobile,qualification,experience,cover,resume,consent_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-      ).run(
-        randomUUID(),
-        id,
-        name,
-        email,
-        mobile,
-        field(f, "qualification"),
-        field(f, "experience"),
-        field(f, "cover", 5000, true),
-        bytes,
-        now,
-        now,
-        now,
-      );
+      const applicationId = randomUUID(),
+        remote = objectStorage(),
+        key = "resumes/" + applicationId + ".txt";
+      const qualification = field(f, "qualification"),
+        experience = field(f, "experience"),
+        cover = field(f, "cover", 5000, true);
+      if (remote) await putObject(key, bytes, "text/plain");
+      try {
+        await transaction(async () => {
+          await db
+            .prepare(
+              "INSERT INTO applications(id,job_id,name,email,mobile,qualification,experience,cover,resume,consent_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            )
+            .run(
+              applicationId,
+              id,
+              name,
+              email,
+              mobile,
+              qualification,
+              experience,
+              cover,
+              remote ? Buffer.alloc(0) : bytes,
+              now,
+              now,
+              now,
+            );
+          if (remote)
+            await db
+              .prepare("INSERT INTO media_assets VALUES(?,?,?,?)")
+              .run(key, "text/plain", bytes.length, now);
+        });
+      } catch (e) {
+        if (remote) await deleteObject(key);
+        throw e;
+      }
     } else {
-      db.prepare(
-        "INSERT INTO enquiries(id,name,email,mobile,subject,kind,message,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
-      ).run(
-        randomUUID(),
-        name,
-        email,
-        mobile,
-        field(f, "subject", 180),
-        choice(field(f, "type"), enquiryTypes),
-        field(f, "message", 5000),
-        now,
-        now,
-      );
+      await db
+        .prepare(
+          "INSERT INTO enquiries(id,name,email,mobile,subject,kind,message,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
+        )
+        .run(
+          randomUUID(),
+          name,
+          email,
+          mobile,
+          field(f, "subject", 180),
+          choice(field(f, "type"), enquiryTypes),
+          field(f, "message", 5000),
+          now,
+          now,
+        );
     }
     return {
       ok: true,
@@ -152,44 +177,49 @@ export async function manage(_prev: unknown, f: FormData) {
       now = Date.now(),
       id = field(f, "id", 100, true) || randomUUID(),
       pub = f.get("published") === "on" ? 1 : 0;
-    db.exec("BEGIN IMMEDIATE");
-    try {
+    await transaction(async () => {
       if (mode === "Content") {
         const image = field(f, "image", 250, true);
         if (image && !/^\/uploads\/[\w.-]+\.(png|jpe?g|webp)$/i.test(image))
           throw new Invalid("Use a local uploaded image path.");
-        db.prepare(
-          "INSERT INTO editorial VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET section=excluded.section,title=excluded.title,body=excluded.body,image=excluded.image,published=excluded.published,updated_at=excluded.updated_at",
-        ).run(
-          id,
-          choice(field(f, "section"), sections),
-          field(f, "title"),
-          field(f, "body", 20000),
-          image,
-          pub,
-          now,
-          now,
-        );
+        await db
+          .prepare(
+            "INSERT INTO editorial VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET section=excluded.section,title=excluded.title,body=excluded.body,image=excluded.image,published=excluded.published,updated_at=excluded.updated_at",
+          )
+          .run(
+            id,
+            choice(field(f, "section"), sections),
+            field(f, "title"),
+            field(f, "body", 20000),
+            image,
+            pub,
+            now,
+            now,
+          );
       } else if (mode === "Vacancies") {
         if (f.get("archive") === "on") {
-          db.prepare(
-            "UPDATE jobs SET archived=1,published=0,updated_at=? WHERE id=?",
-          ).run(now, id);
+          await db
+            .prepare(
+              "UPDATE jobs SET archived=1,published=0,updated_at=? WHERE id=?",
+            )
+            .run(now, id);
         } else {
           const keys = Object.keys(jobFields);
           const vals = keys.map((k) => field(f, k, 3000, k === "salary"));
-          db.prepare(
-            "INSERT INTO jobs (id," +
-              keys.join(",") +
-              ",published,created_at,updated_at) VALUES (" +
-              Array(keys.length + 4)
-                .fill("?")
-                .join(",") +
-              ") ON CONFLICT(id) DO UPDATE SET " +
-              [...keys, "published", "updated_at"]
-                .map((k) => k + "=excluded." + k)
-                .join(","),
-          ).run(id, ...vals, pub, now, now);
+          await db
+            .prepare(
+              "INSERT INTO jobs (id," +
+                keys.join(",") +
+                ",published,created_at,updated_at) VALUES (" +
+                Array(keys.length + 4)
+                  .fill("?")
+                  .join(",") +
+                ") ON CONFLICT(id) DO UPDATE SET " +
+                [...keys, "published", "updated_at"]
+                  .map((k) => k + "=excluded." + k)
+                  .join(","),
+            )
+            .run(id, ...vals, pub, now, now);
         }
       } else {
         const table = mode === "Applications" ? "applications" : "enquiries";
@@ -198,30 +228,30 @@ export async function manage(_prev: unknown, f: FormData) {
           mode === "Applications" ? statuses : ["New", "In progress", "Closed"],
         );
         if (
-          !db
-            .prepare(
-              "UPDATE " + table + " SET status=?,updated_at=? WHERE id=?",
-            )
-            .run(status, now, id).changes
+          !(
+            await db
+              .prepare(
+                "UPDATE " + table + " SET status=?,updated_at=? WHERE id=?",
+              )
+              .run(status, now, id)
+          ).changes
         )
           throw new Invalid("Record no longer available.");
       }
-      db.prepare(
-        "INSERT INTO activity_logs(id,timestamp,action,user_id,module,target,status) VALUES(?,?,?,?,?,?,?)",
-      ).run(
-        randomUUID(),
-        now,
-        "RECORD_UPDATED",
-        guard.session.userId,
-        mode,
-        id,
-        "success",
-      );
-      db.exec("COMMIT");
-    } catch (e) {
-      db.exec("ROLLBACK");
-      throw e;
-    }
+      await db
+        .prepare(
+          "INSERT INTO activity_logs(id,timestamp,action,user_id,module,target,status) VALUES(?,?,?,?,?,?,?)",
+        )
+        .run(
+          randomUUID(),
+          now,
+          "RECORD_UPDATED",
+          guard.session.userId,
+          mode,
+          id,
+          "success",
+        );
+    });
     revalidatePath("/corporate/dashboard/operations");
     return { ok: true, message: "Saved." };
   } catch (e) {

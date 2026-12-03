@@ -10,8 +10,8 @@ export const metadata = {
     "Contact the group for business, partnership and general enquiries.",
   alternates: { canonical: "/contact" },
 };
-export default function Contact() {
-  const c = getSiteContent().contact;
+export default async function Contact() {
+  const c = (await getSiteContent()).contact;
   return (
     <PublicPage label="06 / Contact" title="Contact the group">
       <p>Send a business or general enquiry to the corporate team.</p>

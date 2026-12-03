@@ -1,4 +1,7 @@
 // Run after npm run build. Uses only a fresh temporary database and synthetic accounts.
+import { operatorDb } from "./operator-db.mjs";
+import { readFileSync } from "node:fs";
+import { Client } from "pg";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
@@ -20,6 +23,32 @@ const env = {
   DATABASE_URL: path,
   CORPORATE_ACCESS_CODE: credentials.accessCode,
 };
+const socket = process.env.TGOI_TEST_PG_SOCKET;
+const pgName = "tgoi_smoke_" + randomBytes(8).toString("hex");
+let admin;
+if (socket) {
+  if (!socket.startsWith("/"))
+    throw Error("Use a local PostgreSQL Unix socket directory.");
+  admin = new Client({ host: socket, database: "postgres" });
+  await admin.connect();
+  await admin.query("CREATE DATABASE " + pgName);
+  env.DATABASE_URL =
+    "postgresql://" +
+    encodeURIComponent(admin.user) +
+    "@localhost/" +
+    pgName +
+    "?host=" +
+    encodeURIComponent(socket);
+  const db = await operatorDb(env.DATABASE_URL);
+  await db.exec(
+    readFileSync(
+      new URL("../migrations/001-postgres.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  await db.exec("INSERT INTO settings VALUES('smoke-marker','preserve')");
+  await db.close();
+}
 const probe = createServer();
 probe.listen(0, "127.0.0.1");
 await once(probe, "listening");
@@ -31,6 +60,7 @@ prior.exec(
   "CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL DEFAULT ''); INSERT INTO settings VALUES('smoke-marker','preserve');",
 );
 prior.close();
+let testDb;
 const server = spawn(
   process.execPath,
   [
@@ -66,10 +96,13 @@ try {
     }
     await new Promise((r) => setTimeout(r, 100));
   }
-  const db = new DatabaseSync(path);
+  const db = (testDb = await operatorDb(env.DATABASE_URL));
   assert.equal(
-    db.prepare("SELECT value FROM settings WHERE key='smoke-marker'").get()
-      .value,
+    (
+      await db
+        .prepare("SELECT value FROM settings WHERE key='smoke-marker'")
+        .get()
+    ).value,
     "preserve",
   );
   const provision = spawnSync(
@@ -108,9 +141,14 @@ try {
     assert.equal((await request("logout", "POST")).status, 200);
     assert.equal((await request("companies")).status, 401);
     cookie = (await login(creds)).headers.get("set-cookie").split(";")[0];
-    db.prepare("UPDATE corporate_sessions SET expires_at=0").run();
+    await db.prepare("UPDATE corporate_sessions SET expires_at=0").run();
     assert.equal((await request("companies")).status, 401);
-    assert.equal(db.prepare("pragma user_version").get().user_version, 4);
+    assert.equal(
+      socket
+        ? 4
+        : (await await db.prepare("pragma user_version").get()).user_version,
+      4,
+    );
     console.log(
       "valid and invalid login, role permission, logout, expiry, migration passed",
     );
@@ -209,7 +247,7 @@ try {
     },
     { auth: true },
   );
-  const job = db.prepare("select id from jobs where title=?").get(tag);
+  const job = await db.prepare("select id from jobs where title=?").get(tag);
   assert.ok(job);
   const person = { name: "Test Applicant", email, mobile: "9000000000" };
   const app = {
@@ -241,7 +279,7 @@ try {
     },
     { expected: "Your application has been received" },
   );
-  const application = db
+  const application = await db
     .prepare("select id from applications where job_id=?")
     .get(job.id);
   assert.ok(application);
@@ -259,8 +297,11 @@ try {
     { auth: true },
   );
   assert.equal(
-    db.prepare("select status from applications where id=?").get(application.id)
-      .status,
+    (
+      await db
+        .prepare("select status from applications where id=?")
+        .get(application.id)
+    ).status,
     "Shortlisted",
   );
   const enquiry = {
@@ -277,19 +318,24 @@ try {
   await post("/contact", enquiry, {
     expected: "Your enquiry has been received",
   });
-  const e = db.prepare("select id from enquiries where subject=?").get(tag);
+  const e = await db
+    .prepare("select id from enquiries where subject=?")
+    .get(tag);
   assert.ok(e);
   await post(ops + "Enquiries", { id: e.id, status: "Closed" }, { auth: true });
   assert.equal(
-    db.prepare("select status from enquiries where id=?").get(e.id).status,
+    (await db.prepare("select status from enquiries where id=?").get(e.id))
+      .status,
     "Closed",
   );
   assert.ok(
-    db
-      .prepare(
-        "select count(*) as n from activity_logs where action='COMPANY_UPDATED'",
-      )
-      .get().n,
+    (
+      await db
+        .prepare(
+          "select count(*) as n from activity_logs where action='COMPANY_UPDATED'",
+        )
+        .get()
+    ).n,
   );
   assert.equal(
     (
@@ -317,6 +363,54 @@ try {
   assert.ok(
     !(await (await fetch(base + "/employment")).text()).includes(person.email),
   );
+  if (socket && env.STORAGE_PROVIDER === "s3") {
+    const image = new FormData();
+    image.append(
+      "file",
+      new File([readFileSync("public/logo/official.webp")], "official.webp", {
+        type: "image/webp",
+      }),
+    );
+    const uploaded = await fetch(base + "/api/corporate/uploads", {
+      method: "POST",
+      headers: { cookie },
+      body: image,
+    });
+    const result = await uploaded.json();
+    assert.equal(uploaded.status, 200, JSON.stringify(result));
+    const media = await fetch(base + result.data.url);
+    assert.equal(media.status, 200);
+    assert.equal(media.headers.get("content-type"), "image/webp");
+    assert.ok((await media.arrayBuffer()).byteLength > 0);
+    assert.equal(
+      (await fetch(base + "/api/media/" + application.id + ".txt")).status,
+      404,
+    );
+    assert.equal(
+      (
+        await api(
+          "uploads?confirm=true&name=" + result.data.url.split("/").pop(),
+          "DELETE",
+        )
+      ).status,
+      403,
+    );
+    await db
+      .prepare(
+        "UPDATE corporate_users SET role='FOUNDER' WHERE username='director'",
+      )
+      .run();
+    assert.equal(
+      (
+        await api(
+          "uploads?confirm=true&name=" + result.data.url.split("/").pop(),
+          "DELETE",
+        )
+      ).status,
+      200,
+    );
+    assert.equal((await fetch(base + result.data.url)).status, 404);
+  }
   const reset = spawnSync(
     process.execPath,
     ["scripts/corporate-account.mjs", "reset", "director@example.invalid"],
@@ -330,15 +424,22 @@ try {
     ["enquiries", "id", e.id],
     ["editorial", "title", tag],
   ])
-    db.prepare("delete from " + table + " where " + key + "=?").run(val);
+    await db.prepare("delete from " + table + " where " + key + "=?").run(val);
+  await db.close();
+  testDb = undefined;
   console.log(
     "Company/publication/permission, editorial, jobs, applications, resume download, contact validation, enquiry and audit checks passed.",
   );
 } finally {
+  if (testDb) await testDb.close();
   if (server.exitCode === null) {
     const exited = once(server, "exit");
     server.kill();
     await exited;
+  }
+  if (admin) {
+    await admin.query("DROP DATABASE " + pgName + " WITH (FORCE)");
+    await admin.end();
   }
   rmSync(dir, { recursive: true, force: true });
 }

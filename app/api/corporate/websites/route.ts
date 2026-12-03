@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function GET(): Promise<NextResponse> {
   const guarded = await guardModule("WEBSITE_MANAGEMENT");
   if (guarded.response) return guarded.response;
-  return ok(listWebsiteLinks());
+  return ok(await listWebsiteLinks());
 }
 
 /** POST /api/corporate/websites â€” create a website link. */

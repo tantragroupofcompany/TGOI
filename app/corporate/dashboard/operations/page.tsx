@@ -36,9 +36,9 @@ export default async function Operations({
       "SELECT a.id,a.name,a.email,a.mobile,a.qualification,a.experience,a.cover,a.status,a.created_at AS created_at,j.title FROM applications a JOIN jobs j ON a.job_id=j.id",
     Enquiries: "SELECT * FROM enquiries",
   }[mode];
-  const rows = getDb()
+  const rows = (await getDb()
     .prepare(sql + " ORDER BY created_at DESC LIMIT 21 OFFSET ?")
-    .all(page * 20) as DbRow[];
+    .all(page * 20)) as DbRow[];
   const edit = (r: DbRow) => (
     <PortalForm admin button="Save changes">
       <input type="hidden" name="mode" value={mode} />
