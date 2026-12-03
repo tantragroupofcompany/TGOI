@@ -48,7 +48,7 @@ export default async function CorporateLoginPage() {
           aria-label="TGOI — Tantra Group of Industries home"
         >
           <Image
-            src="/logo/tgoi-logo-light.svg"
+            src="/logo/official.webp"
             alt="TGOI logo"
             width={168}
             height={42}

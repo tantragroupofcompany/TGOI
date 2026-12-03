@@ -1,0 +1,179 @@
+import Link from "next/link";
+import { getDb, type DbRow } from "@/lib/db";
+import { pageHasModulePermission } from "@/lib/auth/guards";
+import PortalForm from "@/components/PortalForm";
+import { Field } from "@/components/Fields";
+import {
+  modes,
+  sections,
+  statuses,
+  jobFields,
+  type Mode,
+} from "@/lib/portal/fields";
+export const dynamic = "force-dynamic";
+export default async function Operations({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string; page?: string }>;
+}) {
+  const q = await searchParams,
+    mode = modes.includes(q.mode as Mode) ? (q.mode as Mode) : "Content",
+    page = Math.min(100000, Math.max(0, Number.parseInt(q.page || "0") || 0));
+  if (
+    !(await pageHasModulePermission(
+      mode === "Content"
+        ? "WEBSITE_MANAGEMENT"
+        : mode === "Enquiries"
+          ? "CONTACT_MANAGEMENT"
+          : "EMPLOYMENT_MANAGEMENT",
+    ))
+  )
+    return <p>Access denied.</p>;
+  const sql = {
+    Content: "SELECT * FROM editorial",
+    Vacancies: "SELECT * FROM jobs WHERE archived=0",
+    Applications:
+      "SELECT a.id,a.name,a.email,a.mobile,a.qualification,a.experience,a.cover,a.status,a.created_at AS created_at,j.title FROM applications a JOIN jobs j ON a.job_id=j.id",
+    Enquiries: "SELECT * FROM enquiries",
+  }[mode];
+  const rows = getDb()
+    .prepare(sql + " ORDER BY created_at DESC LIMIT 21 OFFSET ?")
+    .all(page * 20) as DbRow[];
+  const edit = (r: DbRow) => (
+    <PortalForm admin button="Save changes">
+      <input type="hidden" name="mode" value={mode} />
+      <input type="hidden" name="id" value={String(r.id || "")} />
+      {mode === "Content" ? (
+        <>
+          <label>
+            Section
+            <select
+              name="section"
+              defaultValue={String(r.section || "Introduction")}
+            >
+              {sections.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <Field name="title" label="Title" value={String(r.title || "")} />
+          <Field
+            name="body"
+            type="textarea"
+            label="Content (## heading, **bold**)"
+            value={String(r.body || "")}
+          />
+          <Field
+            name="image"
+            label="Uploaded image path (optional)"
+            optional
+            value={String(r.image || "")}
+          />
+        </>
+      ) : mode === "Vacancies" ? (
+        <>
+          {Object.entries(jobFields).map(([k, label]) => (
+            <Field
+              key={k}
+              name={k}
+              label={label}
+              type={
+                ["description", "responsibilities"].includes(k)
+                  ? "textarea"
+                  : "text"
+              }
+              value={String(r[k] || "")}
+              optional={k === "salary"}
+            />
+          ))}
+          {!!r.id && (
+            <label>
+              <span>
+                <input type="checkbox" name="archive" /> Archive vacancy and
+                close applications
+              </span>
+            </label>
+          )}
+        </>
+      ) : (
+        <>
+          <dl>
+            {Object.entries(r)
+              .filter(
+                ([k]) =>
+                  !["id", "status", "created_at", "updated_at"].includes(k),
+              )
+              .map(([k, v]) => (
+                <div key={k}>
+                  <dt className="font-bold capitalize">{k}</dt>
+                  <dd>{String(v || "—")}</dd>
+                </div>
+              ))}
+          </dl>
+          {mode === "Applications" && (
+            <a href={"/api/corporate/resumes/" + r.id}>Download resume</a>
+          )}
+          <label>
+            Status
+            <select name="status" defaultValue={String(r.status)}>
+              {(mode === "Applications"
+                ? statuses
+                : ["New", "In progress", "Closed"]
+              ).map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+      {(mode === "Vacancies" || mode === "Content") && (
+        <label>
+          <span>
+            <input
+              type="checkbox"
+              name="published"
+              defaultChecked={!!r.published}
+            />{" "}
+            Publish on public website
+          </span>
+        </label>
+      )}
+    </PortalForm>
+  );
+  return (
+    <section className="paper p-6 rounded-lg">
+      <h1 className="text-3xl font-semibold">{mode}</h1>
+      <nav className="flex flex-wrap gap-4 my-6">
+        {modes.map((m) => (
+          <Link key={m} href={"?mode=" + m}>
+            {m}
+          </Link>
+        ))}
+      </nav>
+      {["Content", "Vacancies"].includes(mode) && (
+        <details>
+          <summary>Create record</summary>
+          {edit({})}
+        </details>
+      )}
+      {!rows.length && <p>No records to display.</p>}
+      {rows.slice(0, 20).map((r) => (
+        <details className="border-t py-4" key={r.id}>
+          <summary>
+            {r.title || r.subject || r.name} ·{" "}
+            {r.status || (r.published ? "Published" : "Draft")}
+          </summary>
+          {edit(r)}
+        </details>
+      ))}
+      <div className="flex gap-4">
+        {page > 0 && (
+          <Link href={"?mode=" + mode + "&page=" + (page - 1)}>Previous</Link>
+        )}
+        {rows.length > 20 && (
+          <Link href={"?mode=" + mode + "&page=" + (page + 1)}>Next</Link>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -1,7 +1,7 @@
 import "server-only";
 import Database from "node:sqlite";
-import { mkdirSync, existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, existsSync, chmodSync } from "node:fs";
+import { dirname, resolve, join } from "node:path";
 import { fallbackContent, fallbackLeadershipSeed } from "@/data/fallback-data";
 
 /**
@@ -23,14 +23,19 @@ export interface DbRow {
 }
 
 let db: Database.DatabaseSync | null = null;
-let dbSource: "file" | "memory" = "file";
 
 function resolvePath(): string {
   const configured = process.env.DATABASE_URL;
-  if (configured && (configured.startsWith("file:") || !configured.includes(":"))) {
-    const raw = configured.startsWith("file:") ? configured.slice(5) : configured;
-    return join(process.cwd(), raw);
+  if (
+    configured &&
+    (configured.startsWith("file:") || !configured.includes(":"))
+  ) {
+    const raw = configured.startsWith("file:")
+      ? configured.slice(5)
+      : configured;
+    return resolve(raw);
   }
+  if (configured) throw new Error("Unsupported database configuration.");
   return join(process.cwd(), "data", "tgoi.db");
 }
 
@@ -38,26 +43,117 @@ export function getDb(): Database.DatabaseSync {
   if (db) return db;
 
   const path = resolvePath();
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const existing = existsSync(path);
+  const handle = new Database.DatabaseSync(path);
   try {
-    if (!existsSync(dirname(path))) {
-      mkdirSync(dirname(path), { recursive: true });
+    chmodSync(path, 0o600);
+    handle.exec(
+      "PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;",
+    );
+    const version = Number(
+      handle.prepare("PRAGMA user_version").get()?.user_version,
+    );
+    if (version > 4) throw new Error("Unsupported database version.");
+    if (version === 0) {
+      if (existing)
+        handle.prepare("VACUUM INTO ?").run(path + ".backup-" + Date.now());
+      handle.exec("BEGIN IMMEDIATE");
+      handle.exec(SCHEMA_SQL);
+      seedIfEmpty(handle);
+      handle.exec("PRAGMA user_version=1; COMMIT");
     }
-    db = new Database.DatabaseSync(path);
-    db.exec("PRAGMA journal_mode = WAL;");
-    dbSource = "file";
-  } catch {
-    // Read-only / unwritable build environments fall back to an in-memory DB.
-    db = new Database.DatabaseSync(":memory:");
-    dbSource = "memory";
+    if (version < 2) {
+      if (existing && version === 1)
+        handle.prepare("VACUUM INTO ?").run(path + ".backup-" + Date.now());
+      handle.exec("BEGIN IMMEDIATE");
+      const insert = handle.prepare(
+        "INSERT OR IGNORE INTO companies(id,name,category,status,display_order,created_at,updated_at) VALUES(?,?,?,'COMING_SOON',?,?,?)",
+      );
+      for (const [i, name] of [
+        "APPTANTRA",
+        "PROJECTTANTRA",
+        "Future Business Ventures",
+      ].entries()) {
+        insert.run(
+          name.toLowerCase().replaceAll(" ", "-"),
+          name,
+          "Business division",
+          (i + 1) * 10,
+          Date.now(),
+          Date.now(),
+        );
+      }
+      handle.exec("PRAGMA user_version=2; COMMIT");
+    }
+    if (version < 3) {
+      if (existing && version === 2)
+        handle.prepare("VACUUM INTO ?").run(path + ".backup-" + Date.now());
+      handle.exec(
+        "BEGIN IMMEDIATE; ALTER TABLE companies ADD COLUMN image TEXT NOT NULL DEFAULT ''; PRAGMA user_version=3; COMMIT",
+      );
+    }
+    if (version < 4) {
+      if (existing && version === 3)
+        handle.prepare("VACUUM INTO ?").run(path + ".backup-" + Date.now());
+      handle.exec("BEGIN IMMEDIATE");
+      const insert = handle.prepare(
+        "INSERT OR IGNORE INTO editorial(id,section,title,body,published,created_at,updated_at) VALUES(?,?,?,?,1,?,?)",
+      );
+      const now = Date.now();
+      const values = [
+        [
+          "intro-welcome",
+          "Introduction",
+          "Introduction to the group",
+          fallbackContent.aboutParagraphs[0],
+        ],
+        [
+          "intro-vision",
+          "Introduction",
+          "Vision and mission",
+          fallbackContent.vision.statement +
+            "\n" +
+            fallbackContent.mission.points
+              .map((p) => "**" + p.title + "** — " + p.text)
+              .join("\n"),
+        ],
+        [
+          "intro-values",
+          "Introduction",
+          "Our values",
+          fallbackContent.pillars
+            .map((p) => "**" + p.title + "** — " + p.text)
+            .join("\n"),
+        ],
+        [
+          "about-identity",
+          "About",
+          "Corporate identity",
+          fallbackContent.aboutParagraphs[1],
+        ],
+        [
+          "about-expansion",
+          "About",
+          "Future expansion",
+          fallbackContent.mission.points.at(-1)?.text || "",
+        ],
+      ];
+      values.forEach(([id, section, title, body], i) =>
+        insert.run(id, section, title, body, now, now - i),
+      );
+      handle.exec("PRAGMA user_version=4; COMMIT");
+    }
+    db = handle;
+    return db;
+  } catch (error) {
+    handle.close();
+    throw error;
   }
-
-  migrate();
-  seedIfEmpty();
-  return db;
 }
 
 export function isMemoryDb(): boolean {
-  return dbSource === "memory";
+  return false;
 }
 
 const SCHEMA_SQL = `
@@ -74,6 +170,37 @@ CREATE TABLE IF NOT EXISTS corporate_users (
   updated_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS editorial (
+ id TEXT PRIMARY KEY, section TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, image TEXT NOT NULL DEFAULT '',
+ published INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS editorial_public ON editorial(section,published,updated_at);
+CREATE TABLE IF NOT EXISTS jobs (
+ id TEXT PRIMARY KEY,title TEXT NOT NULL,category TEXT NOT NULL,location TEXT NOT NULL,
+ employment_type TEXT NOT NULL,description TEXT NOT NULL,responsibilities TEXT NOT NULL,qualification TEXT NOT NULL,
+ experience TEXT NOT NULL,salary TEXT NOT NULL DEFAULT '',published INTEGER NOT NULL DEFAULT 0,
+ archived INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS applications (
+ id TEXT PRIMARY KEY,job_id TEXT NOT NULL REFERENCES jobs(id),name TEXT NOT NULL,email TEXT NOT NULL,
+ mobile TEXT NOT NULL,qualification TEXT NOT NULL,experience TEXT NOT NULL,cover TEXT NOT NULL,
+ resume BLOB NOT NULL,consent_at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'Received',
+ created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS applications_by_job ON applications(job_id,created_at);
+CREATE TABLE IF NOT EXISTS enquiries (
+ id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT NOT NULL,mobile TEXT NOT NULL,subject TEXT NOT NULL,
+ kind TEXT NOT NULL,message TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'New',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS enquiries_date ON enquiries(created_at);
+CREATE TABLE IF NOT EXISTS submission_limits (bucket TEXT PRIMARY KEY,start INTEGER NOT NULL,count INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS corporate_sessions (
+  digest TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES corporate_users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS session_expiry ON corporate_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS session_owner ON corporate_sessions(user_id);
 CREATE TABLE IF NOT EXISTS leadership_members (
   id TEXT PRIMARY KEY,
   role_key TEXT NOT NULL,
@@ -166,21 +293,20 @@ CREATE TABLE IF NOT EXISTS activity_logs (
 );
 `;
 
-function migrate(): void {
-  const handle = db as Database.DatabaseSync;
-  handle.exec(SCHEMA_SQL);
-}
-function seedIfEmpty(): void {
-  const handle = db as Database.DatabaseSync;
+function seedIfEmpty(handle: Database.DatabaseSync): void {
   const now = Date.now();
 
-  const leaderCount = (handle.prepare("SELECT COUNT(*) AS n FROM leadership_members").get() as DbRow).n;
+  const leaderCount = (
+    handle
+      .prepare("SELECT COUNT(*) AS n FROM leadership_members")
+      .get() as DbRow
+  ).n;
   if (Number(leaderCount) === 0) {
     const insert = handle.prepare(
       `INSERT INTO leadership_members
         (id, role_key, role_label, full_name, photo, photo_alt, short_intro, biography,
          insight_heading, insight_statement, message_heading, message, display_order, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const row of fallbackLeadershipSeed) {
       insert.run(
@@ -199,18 +325,20 @@ function seedIfEmpty(): void {
         row.displayOrder,
         1,
         now,
-        now
+        now,
       );
     }
   }
 
-  const companyCount = (handle.prepare("SELECT COUNT(*) AS n FROM companies").get() as DbRow).n;
+  const companyCount = (
+    handle.prepare("SELECT COUNT(*) AS n FROM companies").get() as DbRow
+  ).n;
   if (Number(companyCount) === 0) {
     const insert = handle.prepare(
       `INSERT INTO companies
         (id, name, logo, short_description, full_description, category, website, status, founded,
          display_order, featured, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     fallbackContent.companies.forEach((c, index) => {
       insert.run(
@@ -227,29 +355,42 @@ function seedIfEmpty(): void {
         c.featured ? 1 : 0,
         1,
         now,
-        now
+        now,
       );
     });
   }
 
-  const linkCount = (handle.prepare("SELECT COUNT(*) AS n FROM website_links").get() as DbRow).n;
+  const linkCount = (
+    handle.prepare("SELECT COUNT(*) AS n FROM website_links").get() as DbRow
+  ).n;
   if (Number(linkCount) === 0) {
     const insert = handle.prepare(
       `INSERT INTO website_links (id, company_id, url, label, display_order, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     fallbackContent.websiteLinks.forEach((link, index) => {
-      insert.run(link.id, link.companyId, link.url, link.label, index * 10, 1, now, now);
+      insert.run(
+        link.id,
+        link.companyId,
+        link.url,
+        link.label,
+        index * 10,
+        1,
+        now,
+        now,
+      );
     });
   }
 
-  const contactCount = (handle.prepare("SELECT COUNT(*) AS n FROM contact_details").get() as DbRow).n;
+  const contactCount = (
+    handle.prepare("SELECT COUNT(*) AS n FROM contact_details").get() as DbRow
+  ).n;
   if (Number(contactCount) === 0) {
     handle
       .prepare(
         `INSERT INTO contact_details
           (id, email, phone, address, website, office_hours, instagram, facebook, linkedin, youtube, note, notice, updated_at)
-         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         fallbackContent.contact.email,
@@ -263,16 +404,18 @@ function seedIfEmpty(): void {
         fallbackContent.contact.social.youtube,
         fallbackContent.contact.note,
         fallbackContent.contact.notice,
-        now
+        now,
       );
   }
 
-  const brandingCount = (handle.prepare("SELECT COUNT(*) AS n FROM branding").get() as DbRow).n;
+  const brandingCount = (
+    handle.prepare("SELECT COUNT(*) AS n FROM branding").get() as DbRow
+  ).n;
   if (Number(brandingCount) === 0) {
     handle
       .prepare(
         `INSERT INTO branding (id, company_name, short_name, tagline, logo_path, favicon_path, updated_at)
-         VALUES (1, ?, ?, ?, ?, ?, ?)`
+         VALUES (1, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         fallbackContent.branding.companyName,
@@ -280,16 +423,23 @@ function seedIfEmpty(): void {
         fallbackContent.branding.tagline,
         fallbackContent.branding.logoPath,
         fallbackContent.branding.faviconPath,
-        now
+        now,
       );
   }
 
-  const settingsCount = (handle.prepare("SELECT COUNT(*) AS n FROM settings").get() as DbRow).n;
+  const settingsCount = (
+    handle.prepare("SELECT COUNT(*) AS n FROM settings").get() as DbRow
+  ).n;
   if (Number(settingsCount) === 0) {
-    const insert = handle.prepare("INSERT INTO settings (key, value) VALUES (?, ?)");
+    const insert = handle.prepare(
+      "INSERT INTO settings (key, value) VALUES (?, ?)",
+    );
     const settingsEntries = Object.entries(fallbackContent.settings);
     for (const [key, value] of settingsEntries) {
-      insert.run(key, typeof value === "boolean" ? (value ? "1" : "0") : String(value));
+      insert.run(
+        key,
+        typeof value === "boolean" ? (value ? "1" : "0") : String(value),
+      );
     }
   }
 }

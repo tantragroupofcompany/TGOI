@@ -1,50 +1,22 @@
 import "server-only";
-
-/**
- * Minimal, reasonable login rate limiting (Phase 3).
- *
- * A per-IP sliding-window attempt counter that guards the corporate login
- * endpoint against brute force. In-memory for this single-instance phase; can
- * be swapped for Redis/DB in Phase 4+. No IPs are persisted or logged.
- */
-
-const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const MAX_ATTEMPTS = 10;
-
-interface AttemptBucket {
-  count: number;
-  windowStart: number;
+import { getDb } from "@/lib/db";
+import { createHash } from "node:crypto";
+const key = (ip: string) =>
+  "login:" + createHash("sha256").update(ip).digest("hex");
+export function isRateLimited(ip: string) {
+  const row = getDb()
+    .prepare("SELECT count FROM submission_limits WHERE bucket=? AND start>?")
+    .get(key(ip), Date.now() - 900000);
+  return Number(row?.count || 0) >= 10;
 }
-
-const buckets = new Map<string, AttemptBucket>();
-
-function prune(): void {
-  const cutoff = Date.now() - WINDOW_MS;
-  for (const [key, bucket] of buckets) {
-    if (bucket.windowStart < cutoff) {
-      buckets.delete(key);
-    }
-  }
+export function recordAttempt(ip: string) {
+  const db = getDb(),
+    now = Date.now();
+  db.prepare("DELETE FROM submission_limits WHERE start<=?").run(now - 900000);
+  db.prepare(
+    "INSERT INTO submission_limits VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1",
+  ).run(key(ip), now);
 }
-
-export function isRateLimited(ip: string): boolean {
-  prune();
-  const bucket = buckets.get(ip);
-  return bucket ? bucket.count >= MAX_ATTEMPTS : false;
-}
-
-/** Record an attempt (called on every login submission). */
-export function recordAttempt(ip: string): void {
-  const nowTimestamp = Date.now();
-  const bucket = buckets.get(ip);
-  if (!bucket || bucket.windowStart + WINDOW_MS <= nowTimestamp) {
-    buckets.set(ip, { count: 1, windowStart: nowTimestamp });
-    return;
-  }
-  bucket.count += 1;
-}
-
-/** Reset the counter for an IP (e.g. on a successful login). */
-export function resetAttempts(ip: string): void {
-  buckets.delete(ip);
+export function resetAttempts(ip: string) {
+  getDb().prepare("DELETE FROM submission_limits WHERE bucket=?").run(key(ip));
 }

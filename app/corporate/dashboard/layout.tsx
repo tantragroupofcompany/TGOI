@@ -42,7 +42,9 @@ export default async function CorporateDashboardLayout({
       <CorporateHeader session={session} />
       <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:flex-row lg:px-8">
         <aside className="lg:w-64 lg:shrink-0">
-          <CorporateSidebar session={session} />
+          <CorporateSidebar
+            session={{ role: session.role, name: session.name }}
+          />
         </aside>
         <main className="min-w-0 flex-1">{children}</main>
       </div>

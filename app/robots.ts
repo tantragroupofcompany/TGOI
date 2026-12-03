@@ -4,7 +4,8 @@ import type { MetadataRoute } from "next";
  * robots.txt — generated dynamically.
  * Public pages are indexable; corporate areas are excluded from indexing.
  */
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://tantragroupofindustries.com";
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://tantragroupofindustries.online";
 
 export default function robots(): MetadataRoute.Robots {
   return {

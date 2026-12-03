@@ -2,17 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { validateCorporateLoginInput } from "@/lib/validation/corporate";
 import { authenticateCorporateUser } from "@/lib/auth/corporate-auth";
 import { createSession } from "@/lib/auth/session";
-import { isRateLimited, recordAttempt, resetAttempts } from "@/lib/security/rate-limit";
+import {
+  isRateLimited,
+  recordAttempt,
+  resetAttempts,
+} from "@/lib/security/rate-limit";
 import { GENERIC_LOGIN_ERROR } from "@/lib/auth/constants";
 
 export const runtime = "nodejs";
 
 function getIp(req: NextRequest): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0]?.trim() || "unknown";
-  }
-  return req.headers.get("x-real-ip") || "unknown";
+  return (
+    (process.env.VERCEL ? req.headers.get("x-vercel-forwarded-for") : null) ||
+    "local"
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -22,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (isRateLimited(ip)) {
     return NextResponse.json(
       { error: "Too many login attempts. Please try again later." },
-      { status: 429 }
+      { status: 429 },
     );
   }
 

@@ -1,0 +1,27 @@
+import { PublicPage, Published } from "@/components/PublicPage";
+import { getSiteContent } from "@/lib/content/site";
+import Directory from "@/components/Directory";
+import LeadershipProfile from "@/components/LeadershipProfile";
+export const dynamic = "force-dynamic";
+export const metadata = {
+  title: "About",
+  description: "Group identity, business structure and corporate leadership.",
+  alternates: { canonical: "/about" },
+};
+export default function About() {
+  const c = getSiteContent();
+  return (
+    <>
+      <PublicPage label="05 / About" title="About the group">
+        <p>{c.heroIntro}</p>
+        <h2>Corporate leadership</h2>
+        <p>Founder · Chairman · CEO &amp; Managing Director</p>
+        <Published section="About" />
+      </PublicPage>
+      {c.leaderProfiles.map((p) => (
+        <LeadershipProfile key={p.id} profile={p} />
+      ))}
+      <Directory companies={c.companies} />
+    </>
+  );
+}

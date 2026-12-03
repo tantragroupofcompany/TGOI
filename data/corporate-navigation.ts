@@ -10,11 +10,69 @@ export interface CorporateNavItem {
 /** Sidebar navigation for the protected corporate dashboard. */
 export const corporateNavItems: CorporateNavItem[] = [
   { label: "Dashboard", href: "/corporate/dashboard", module: null },
-  { label: "Leadership", href: "/corporate/dashboard/leadership", module: "LEADERSHIP_MANAGEMENT" },
-  { label: "Companies", href: "/corporate/dashboard/companies", module: "COMPANY_MANAGEMENT" },
-  { label: "Contact", href: "/corporate/dashboard/contact", module: "CONTACT_MANAGEMENT" },
-  { label: "Branding", href: "/corporate/dashboard/branding", module: "BRANDING_MANAGEMENT" },
-  { label: "Website Links", href: "/corporate/dashboard/websites", module: "WEBSITE_MANAGEMENT" },
-  { label: "Settings", href: "/corporate/dashboard/settings", module: "SETTINGS" },
-  { label: "Activity Logs", href: "/corporate/dashboard/logs", module: "ACTIVITY_LOGS" },
+  {
+    label: "Leadership",
+    href: "/corporate/dashboard/leadership",
+    module: "LEADERSHIP_MANAGEMENT",
+  },
+  {
+    label: "Companies",
+    href: "/corporate/dashboard/companies",
+    module: "COMPANY_MANAGEMENT",
+  },
+  {
+    label: "Contact",
+    href: "/corporate/dashboard/contact",
+    module: "CONTACT_MANAGEMENT",
+  },
+  {
+    label: "Branding",
+    href: "/corporate/dashboard/branding",
+    module: "BRANDING_MANAGEMENT",
+  },
+  {
+    label: "Content",
+    href: "/corporate/dashboard/operations?mode=Content",
+    module: "WEBSITE_MANAGEMENT",
+  },
+  {
+    label: "Employment",
+    href: "/corporate/dashboard/operations?mode=Vacancies",
+    module: "EMPLOYMENT_MANAGEMENT",
+  },
+  {
+    label: "Applications",
+    href: "/corporate/dashboard/operations?mode=Applications",
+    module: "EMPLOYMENT_MANAGEMENT",
+  },
+  {
+    label: "Enquiries",
+    href: "/corporate/dashboard/operations?mode=Enquiries",
+    module: "CONTACT_MANAGEMENT",
+  },
+  {
+    label: "Website Links",
+    href: "/corporate/dashboard/websites",
+    module: "WEBSITE_MANAGEMENT",
+  },
+  {
+    label: "Media library",
+    href: "/corporate/dashboard/media",
+    module: "COMPANY_MANAGEMENT",
+  },
+  {
+    label: "Security settings",
+    href: "/corporate/dashboard/security",
+    module: "SETTINGS",
+  },
+  {
+    label: "Settings",
+    href: "/corporate/dashboard/settings",
+    module: "SETTINGS",
+  },
+  {
+    label: "Activity Logs",
+    href: "/corporate/dashboard/logs",
+    module: "ACTIVITY_LOGS",
+  },
 ];

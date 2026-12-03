@@ -1,5 +1,7 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { getDb } from "@/lib/db";
+import { isCorporateRole } from "@/lib/auth/permissions";
+import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import type { CorporateRole } from "@/lib/auth/permissions";
 import {
@@ -22,7 +24,6 @@ import {
  */
 
 export interface CorporateSession {
-  token: string;
   userId: string;
   name: string;
   role: CorporateRole;
@@ -31,19 +32,8 @@ export interface CorporateSession {
   expiresAt: number;
 }
 
-interface SessionRecord {
-  session: CorporateSession;
-}
-
-/** In-memory store — replace with a persistent store in Phase 4+ (see README). */
-const sessionStore = new Map<string, SessionRecord>();
-
-function now(): number {
-  return Date.now();
-}
-
-function isExpired(session: CorporateSession): boolean {
-  return session.expiresAt <= now();
+function digest(token: string) {
+  return createHash("sha256").update(token).digest("hex");
 }
 
 /** Generate a cryptographically random opaque session token. */
@@ -75,17 +65,14 @@ export async function createSession(input: {
   email: string;
 }): Promise<string> {
   const token = generateToken();
-  const issuedAt = now();
-  const session: CorporateSession = {
-    token,
-    userId: input.userId,
-    name: input.name,
-    role: input.role,
-    email: input.email,
-    createdAt: issuedAt,
-    expiresAt: issuedAt + SESSION_TTL_MS,
-  };
-  sessionStore.set(token, { session });
+  const issuedAt = Date.now();
+  const db = getDb();
+  db.prepare("DELETE FROM corporate_sessions WHERE expires_at <= ?").run(
+    issuedAt,
+  );
+  db.prepare(
+    "INSERT INTO corporate_sessions(digest,user_id,created_at,expires_at) VALUES(?,?,?,?)",
+  ).run(digest(token), input.userId, issuedAt, issuedAt + SESSION_TTL_MS);
 
   const cookieStore = await cookies();
   cookieStore.set(CORPORATE_SESSION_COOKIE, token, {
@@ -109,20 +96,33 @@ export async function getSession(): Promise<CorporateSession | null> {
   const token = cookieStore.get(CORPORATE_SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  const record = sessionStore.get(token);
-  if (!record) return null;
-  if (isExpired(record.session)) {
-    sessionStore.delete(token);
-    return null;
+  const db = getDb();
+  const key = digest(token);
+  const now = Date.now();
+  const row = db
+    .prepare(
+      `SELECT u.id,u.name,u.email,u.role,s.created_at,s.expires_at
+    FROM corporate_sessions s JOIN corporate_users u ON u.id=s.user_id
+    WHERE s.digest=? AND s.expires_at>? AND u.is_active=1`,
+    )
+    .get(key, now);
+  if (!row || !isCorporateRole(row.role)) return null;
+  let expiresAt = Number(row.expires_at);
+  if (expiresAt - now <= SESSION_REFRESH_WINDOW_MS) {
+    expiresAt = now + SESSION_TTL_MS;
+    db.prepare("UPDATE corporate_sessions SET expires_at=? WHERE digest=?").run(
+      expiresAt,
+      key,
+    );
   }
-
-  // Sliding expiration refresh.
-  const remaining = record.session.expiresAt - now();
-  if (remaining <= SESSION_REFRESH_WINDOW_MS) {
-    record.session.expiresAt = now() + SESSION_TTL_MS;
-  }
-
-  return record.session;
+  return {
+    userId: String(row.id),
+    name: String(row.name),
+    email: String(row.email || ""),
+    role: row.role,
+    createdAt: Number(row.created_at),
+    expiresAt,
+  };
 }
 
 /**
@@ -133,7 +133,9 @@ export async function destroySession(): Promise<void> {
   const cookieStore = await cookies();
   const token = cookieStore.get(CORPORATE_SESSION_COOKIE)?.value;
   if (token) {
-    sessionStore.delete(token);
+    getDb()
+      .prepare("DELETE FROM corporate_sessions WHERE digest=?")
+      .run(digest(token));
   }
   cookieStore.set(CORPORATE_SESSION_COOKIE, "", {
     httpOnly: true,
@@ -142,11 +144,6 @@ export async function destroySession(): Promise<void> {
     path: "/",
     maxAge: 0,
   });
-}
-
-/** Used by tests/utilities to reset state (server-only). */
-export function _clearSessionStoreForTesting(): void {
-  sessionStore.clear();
 }
 
 export { serializeCookie };

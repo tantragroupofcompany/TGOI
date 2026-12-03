@@ -4,12 +4,15 @@ import Footer from "@/components/Footer";
 import { getSiteContent } from "@/lib/content/site";
 import "./globals.css";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://tantragroupofindustries.com";
+export const dynamic = "force-dynamic";
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://tantragroupofindustries.online";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "TANTRA GROUP OF INDUSTRIES (TGOI) | Building Businesses. Creating Opportunities.",
+    default:
+      "TANTRA GROUP OF INDUSTRIES (TGOI) | Building Businesses. Creating Opportunities.",
     template: "%s | TANTRA GROUP OF INDUSTRIES",
   },
   description:
