@@ -2,7 +2,8 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { getSession, type CorporateSession } from "@/lib/auth/session";
 import { recordActivity } from "@/lib/security/activity-log";
-import { hasPermission, type CorporateModule } from "@/lib/auth/permissions";
+import { allowedModules } from "./effective";
+import { type CorporateModule } from "@/lib/auth/permissions";
 
 export type { CorporateSession };
 
@@ -17,31 +18,27 @@ export async function requireSession(): Promise<
 > {
   const session = await getSession();
   if (!session) {
-    recordActivity("UNAUTHORIZED_ACCESS", null);
+    await recordActivity("UNAUTHORIZED_ACCESS", null);
     return {
-      response: NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      ),
+      response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     };
   }
   return { session };
 }
 
 export async function requirePermission(
-  module: CorporateModule
+  module: CorporateModule,
 ): Promise<{ session: CorporateSession } | { response: NextResponse }> {
   const guard = await requireSession();
   if ("response" in guard) {
     return guard;
   }
-  if (!hasPermission(guard.session.role, module)) {
-    recordActivity("UNAUTHORIZED_ACCESS", guard.session.userId, { module });
+  if (!(await allowedModules(guard.session.role)).includes(module)) {
+    await recordActivity("UNAUTHORIZED_ACCESS", guard.session.userId, {
+      module,
+    });
     return {
-      response: NextResponse.json(
-        { error: "Forbidden" },
-        { status: 403 }
-      ),
+      response: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
     };
   }
   return { session: guard.session };
@@ -53,12 +50,12 @@ export async function requirePermission(
  * the module. (Session existence is already enforced by the layout.)
  */
 export async function pageHasModulePermission(
-  module: CorporateModule
+  module: CorporateModule,
 ): Promise<boolean> {
   const session = await getSession();
   if (!session) return false;
-  if (!hasPermission(session.role, module)) {
-    recordActivity("UNAUTHORIZED_ACCESS", session.userId, { module });
+  if (!(await allowedModules(session.role)).includes(module)) {
+    await recordActivity("UNAUTHORIZED_ACCESS", session.userId, { module });
     return false;
   }
   return true;

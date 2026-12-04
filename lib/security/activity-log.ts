@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { getDb, isMemoryDb } from "@/lib/db";
 
 /**
@@ -27,7 +28,8 @@ export type ActivityAction =
   | "WEBSITE_LINK_CREATED"
   | "WEBSITE_LINK_UPDATED"
   | "WEBSITE_LINK_DELETED"
-  | "IMAGE_UPLOADED";
+  | "IMAGE_UPLOADED"
+  | "IMAGE_DELETED";
 
 export interface ActivityEntry {
   id: string;
@@ -52,17 +54,16 @@ export interface ActivityContext {
 }
 
 const MAX_ENTRIES = 1000;
-let counter = 0;
+
 const entries: ActivityEntry[] = [];
 
-export function recordActivity(
+export async function recordActivity(
   action: ActivityAction,
   userId: string | null,
-  context: ActivityContext = {}
-): void {
-  counter += 1;
+  context: ActivityContext = {},
+): Promise<void> {
   const entry: ActivityEntry = {
-    id: `${Date.now().toString(36)}-${counter.toString(36)}`,
+    id: randomUUID(),
     timestamp: Date.now(),
     action,
     userId,
@@ -70,7 +71,8 @@ export function recordActivity(
     role: context.role ?? null,
     module: context.module ?? null,
     target: context.target ?? null,
-    status: context.status ?? (action.endsWith("_FAILED") ? "failed" : "success"),
+    status:
+      context.status ?? (action.endsWith("_FAILED") ? "failed" : "success"),
     meta: sanitizeMeta(context.meta),
   };
 
@@ -84,10 +86,10 @@ export function recordActivity(
   try {
     if (!isMemoryDb()) {
       const handle = getDb();
-      handle
+      await handle
         .prepare(
           `INSERT INTO activity_logs (id, timestamp, action, user_id, user_name, role, module, target, status, meta)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           entry.id,
@@ -99,7 +101,7 @@ export function recordActivity(
           entry.module,
           entry.target,
           entry.status,
-          entry.meta ? JSON.stringify(entry.meta) : null
+          entry.meta ? JSON.stringify(entry.meta) : null,
         );
     }
   } catch {
@@ -109,7 +111,7 @@ export function recordActivity(
 
 /** Never persist sensitive values (passwords, access codes, raw tokens). */
 function sanitizeMeta(
-  meta?: Record<string, string | number | boolean>
+  meta?: Record<string, string | number | boolean>,
 ): Record<string, string | number | boolean> | undefined {
   if (!meta) return undefined;
   const safe: Record<string, string | number | boolean> = {};
@@ -130,13 +132,15 @@ function sanitizeMeta(
 }
 
 /** Read the most recent events (newest first). Reads DB when persisted. */
-export function getActivityLog(limit = 100): ActivityEntry[] {
+export async function getActivityLog(limit = 100): Promise<ActivityEntry[]> {
   try {
     if (!isMemoryDb()) {
       const handle = getDb();
-      const rows = handle
+      const rows = (await handle
         .prepare("SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT ?")
-        .all(Math.max(1, Math.min(limit, 500))) as Array<Record<string, string | number | null>>;
+        .all(Math.max(1, Math.min(limit, 500)))) as Array<
+        Record<string, string | number | null>
+      >;
       if (rows.length > 0) {
         return rows.map((row) => ({
           id: String(row.id),
@@ -158,7 +162,9 @@ export function getActivityLog(limit = 100): ActivityEntry[] {
   return entries.slice(-limit).reverse();
 }
 
-function safeParseMeta(raw: string): Record<string, string | number | boolean> | undefined {
+function safeParseMeta(
+  raw: string,
+): Record<string, string | number | boolean> | undefined {
   try {
     const parsed = JSON.parse(raw) as Record<string, string | number | boolean>;
     return sanitizeMeta(parsed);

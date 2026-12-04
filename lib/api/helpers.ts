@@ -11,8 +11,11 @@ import type { Actor } from "@/lib/content/store";
  */
 
 export async function guardModule(
-  module: CorporateModule
-): Promise<{ session: CorporateSession; response: null } | { session: null; response: NextResponse }> {
+  module: CorporateModule,
+): Promise<
+  | { session: CorporateSession; response: null }
+  | { session: null; response: NextResponse }
+> {
   const result = await requirePermission(module);
   if ("response" in result) {
     return { session: null, response: result.response };
@@ -33,10 +36,17 @@ export function fail(error: string, status = 400): NextResponse {
 }
 
 /** Wrap handlers so internal errors never leak stack traces to clients. */
-export function handleAction(fn: () => Promise<NextResponse>): Promise<NextResponse> {
+export function handleAction(
+  fn: () => Promise<NextResponse>,
+): Promise<NextResponse> {
   return fn().catch((err: unknown) => {
+    if (err && typeof err === "object" && "code" in err)
+      return fail("The operation could not be completed.", 500);
     const message = err instanceof Error ? err.message : "";
     // Validation/store errors surface as 400; anything unexpected is generic.
-    return fail(message || "An unexpected error occurred.", message ? 400 : 500);
+    return fail(
+      message || "An unexpected error occurred.",
+      message ? 400 : 500,
+    );
   });
 }

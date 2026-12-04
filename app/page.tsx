@@ -1,36 +1,87 @@
-import type { Metadata } from "next";
+import { publicMetadata, SITE_URL, SOCIAL_IMAGE } from "@/data/site-meta";
+import { Published } from "@/components/PublicPage";
 import Hero from "@/components/Hero";
 import About from "@/components/About";
 import VisionMission from "@/components/VisionMission";
-import Companies from "@/components/Companies";
+import Directory from "@/components/Directory";
+import Link from "next/link";
 import LeadershipPreview from "@/components/LeadershipPreview";
 import ContactPreview from "@/components/ContactPreview";
 import { getSiteContent } from "@/lib/content/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "TANTRA GROUP OF INDUSTRIES (TGOI) | Official Corporate Website",
-  description:
-    "Official parent company portal of Tantra Group of Industries (TGOI) — building, nurturing, and scaling businesses across commerce, technology, and services.",
-  openGraph: {
-    title: "TANTRA GROUP OF INDUSTRIES (TGOI)",
-    description:
-      "Building Businesses. Creating Opportunities. Shaping The Future.",
-    type: "website",
-  },
-};
+export const metadata = publicMetadata(
+  "/",
+  "TANTRA GROUP OF INDUSTRIES (TGOI) | Official Corporate Website",
+  "Official parent company portal of Tantra Group of Industries (TGOI) — building, nurturing, and scaling businesses across commerce, technology, and services.",
+);
 
-export default function HomePage() {
-  const content = getSiteContent();
+export default async function HomePage() {
+  const content = await getSiteContent();
 
   return (
     <>
-      <Hero intro={content.heroIntro} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            name: content.branding.companyName,
+            alternateName: "TGOI",
+            url: SITE_URL,
+            logo: new URL(SOCIAL_IMAGE, SITE_URL).href,
+            email: content.contact.email,
+            telephone: content.contact.phone,
+            address: content.contact.address,
+            member: content.leaderProfiles.map((p) => ({
+              "@type": "Person",
+              name: p.name,
+              jobTitle: p.role,
+            })),
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
+      <Hero />
+      <section className="wrap">
+        <Published section="Home" />
+      </section>
+      <Directory companies={content.companies} />
       <About />
       <VisionMission />
-      <Companies companies={content.companies} />
+      <section className="paper">
+        <div className="wrap">
+          <div className="kicker">Employment</div>
+          <h2>Careers with the group</h2>
+          <Link href="/employment">View current openings →</Link>
+        </div>
+      </section>
       <LeadershipPreview leaders={content.leaderPreviews} />
+      {content.leaderProfiles.some((p) => p.message) && (
+        <section className="paper">
+          <div className="wrap">
+            <h2>Messages from our leadership</h2>
+            {content.leaderProfiles
+              .filter((p) => p.message)
+              .map((p) => (
+                <article key={p.id}>
+                  <h3>{p.messageHeading || p.role}</h3>
+                  <blockquote>{p.message}</blockquote>
+                  <p>
+                    {p.name} · {p.role}
+                  </p>
+                </article>
+              ))}
+          </div>
+        </section>
+      )}
+      <section className="paper">
+        <div className="wrap">
+          <h2>Group announcements</h2>
+          <Published section="Announcements" />
+        </div>
+      </section>
       <ContactPreview contact={content.contact} />
     </>
   );

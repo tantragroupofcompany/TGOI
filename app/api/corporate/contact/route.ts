@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function GET(): Promise<NextResponse> {
   const guarded = await guardModule("CONTACT_MANAGEMENT");
   if (guarded.response) return guarded.response;
-  return ok(getContact());
+  return ok(await getContact());
 }
 
 /** PATCH /api/corporate/contact â€” update public contact details. */

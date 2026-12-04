@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function GET(): Promise<NextResponse> {
   const guarded = await guardModule("BRANDING_MANAGEMENT");
   if (guarded.response) return guarded.response;
-  return ok(getBranding());
+  return ok(await getBranding());
 }
 
 /** PATCH /api/corporate/branding â€” update brand settings. */

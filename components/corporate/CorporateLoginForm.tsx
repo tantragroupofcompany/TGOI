@@ -19,6 +19,8 @@ export default function CorporateLoginForm() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [change, setChange] = useState(false),
+    [newPassword, setNewPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,16 +34,21 @@ export default function CorporateLoginForm() {
       const res = await fetch("/api/corporate/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessCode, identifier, password }),
+        body: JSON.stringify({ accessCode, identifier, password, newPassword }),
       });
 
       if (res.ok) {
         // Full navigation ensures the HttpOnly session cookie is set before the
         // protected dashboard mounts.
-        window.location.assign(next.startsWith("/") ? next : "/corporate/dashboard");
+        window.location.assign(
+          /^\/corporate\/dashboard(?:\/|\?|$)/.test(next)
+            ? next
+            : "/corporate/dashboard",
+        );
         return;
       }
 
+      if (res.status === 428) setChange(true);
       const data: { error?: string } = await res.json().catch(() => ({}));
       // The server never reveals which field failed.
       setError(data.error || "Invalid corporate access credentials.");
@@ -81,7 +88,10 @@ export default function CorporateLoginForm() {
       )}
       <div className="mt-6 space-y-5">
         <div>
-          <label htmlFor="accessCode" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-300">
+          <label
+            htmlFor="accessCode"
+            className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-300"
+          >
             Corporate Access Code
           </label>
           <input
@@ -98,7 +108,10 @@ export default function CorporateLoginForm() {
         </div>
 
         <div>
-          <label htmlFor="identifier" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-300">
+          <label
+            htmlFor="identifier"
+            className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-300"
+          >
             Email or Username
           </label>
           <input
@@ -115,7 +128,10 @@ export default function CorporateLoginForm() {
         </div>
 
         <div>
-          <label htmlFor="password" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-300">
+          <label
+            htmlFor="password"
+            className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-300"
+          >
             Password
           </label>
           <div className="relative">
@@ -137,12 +153,30 @@ export default function CorporateLoginForm() {
               className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 transition hover:text-gold-300"
             >
               {showPassword ? (
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5"
+                >
                   <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
                   <circle cx="12" cy="12" r="2.5" />
                 </svg>
               ) : (
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5"
+                >
                   <path d="M3 3l18 18" />
                   <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 6.3A11.6 11.6 0 0 1 12 6c6.5 0 10 6 10 6a18.5 18.5 0 0 1-3.2 4.1M6.6 6.6C4 8.3 2 12 2 12s3.5 6 10 6a10.3 10.3 0 0 0 4.1-.9" />
                 </svg>
@@ -152,6 +186,19 @@ export default function CorporateLoginForm() {
         </div>
       </div>
 
+      {change && (
+        <label className="block mt-5">
+          New password
+          <input
+            className={inputClasses}
+            type="password"
+            autoComplete="new-password"
+            minLength={14}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+          />
+        </label>
+      )}
       <button
         type="submit"
         disabled={loading}
@@ -159,9 +206,25 @@ export default function CorporateLoginForm() {
       >
         {loading ? (
           <>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4 animate-spin">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z" />
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              className="h-4 w-4 animate-spin"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"
+              />
             </svg>
             SIGNING IN…
           </>
@@ -170,6 +233,11 @@ export default function CorporateLoginForm() {
         )}
       </button>
 
+      <details className="mt-5 text-sm text-slate-300">
+        <summary>Forgot password?</summary>Contact your corporate account
+        administrator through your established internal channel. They can verify
+        your identity, reset your password and revoke existing sessions.
+      </details>
       <p className="mt-5 text-center text-xs leading-relaxed text-slate-500">
         Restricted area for authorized Tantra Group of Industries leadership
         members only. Corporate access is provisioned through internal account

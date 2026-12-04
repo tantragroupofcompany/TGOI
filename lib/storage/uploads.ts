@@ -1,22 +1,12 @@
 import "server-only";
+import sharp from "sharp";
+import { getDb } from "@/lib/db";
+import { objectStorage, putObject, deleteObject } from "./objects";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-/**
- * Image upload storage (Phase 4).
- *
- * A clean storage abstraction for leadership photos, company logos, and brand
- * assets. Phase 4 uses a local provider that writes validated files under
- * public/uploads (dev/local). Production should set STORAGE_PROVIDER and
- * STORAGE_BUCKET and implement an equivalent S3/R2/blob provider behind this
- * same interface — no caller code changes.
- *
- * Security: only allow-listed image MIME types and extensions, a size limit,
- * magic-byte sniffing, and generated unique filenames (never user input) so
- * traversal / arbitrary-file execution is impossible.
- */
-
+/** Corporate images are decoded, resized, stripped of metadata and re-encoded before storage. */
 export const ALLOWED_IMAGE_TYPES: Record<string, string[]> = {
   "image/png": [".png"],
   "image/jpeg": [".jpg", ".jpeg"],
@@ -30,7 +20,12 @@ export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 function sniffImageType(buffer: Buffer): string | null {
   if (buffer.length < 12) return null;
   // PNG
-  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
     return "image/png";
   }
   // JPEG
@@ -39,8 +34,14 @@ function sniffImageType(buffer: Buffer): string | null {
   }
   // GIF
   if (
-    (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x38) ||
-    (buffer[12] === 0x47 && buffer[13] === 0x49 && buffer[14] === 0x46 && buffer[15] === 0x38)
+    (buffer[0] === 0x47 &&
+      buffer[1] === 0x49 &&
+      buffer[2] === 0x46 &&
+      buffer[3] === 0x38) ||
+    (buffer[12] === 0x47 &&
+      buffer[13] === 0x49 &&
+      buffer[14] === 0x46 &&
+      buffer[15] === 0x38)
   ) {
     return "image/gif";
   }
@@ -89,6 +90,11 @@ export async function saveImage(file: File): Promise<StoredImage> {
     throw new Error("Unsupported file type. Allowed: PNG, JPEG, WebP, GIF.");
   }
 
+  if (
+    file.size > MAX_IMAGE_BYTES ||
+    contentTypeFromExtension(file.name) !== clientType
+  )
+    throw Error("Invalid image size or extension.");
   const buffer = Buffer.from(await file.arrayBuffer());
   if (buffer.length === 0) {
     throw new Error("The uploaded file is empty.");
@@ -102,13 +108,39 @@ export async function saveImage(file: File): Promise<StoredImage> {
     throw new Error("The file contents do not match a supported image type.");
   }
 
-  const extension = ALLOWED_IMAGE_TYPES[clientType][0];
-  const fileName = `${Date.now().toString(36)}-${randomBytes(8).toString("hex")}${extension}`;
-  const folder = join(process.cwd(), "public", "uploads");
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, fileName), buffer);
-
-  return { url: `/uploads/${fileName}`, fileName, size: buffer.length };
+  const optimized = await sharp(buffer, {
+    limitInputPixels: 24000000,
+    failOn: "error",
+  })
+    .rotate()
+    .resize({
+      width: 1800,
+      height: 1800,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .webp({ quality: 85 })
+    .toBuffer();
+  const fileName = randomBytes(20).toString("hex") + ".webp";
+  if (objectStorage()) {
+    const key = "images/" + fileName;
+    await putObject(key, optimized, "image/webp");
+    try {
+      await getDb()
+        .prepare(
+          "INSERT INTO media_assets(key,mime,bytes,created_at) VALUES(?,?,?,?)",
+        )
+        .run(key, "image/webp", optimized.length, Date.now());
+    } catch (e) {
+      await deleteObject(key);
+      throw e;
+    }
+  } else {
+    const folder = join(process.cwd(), "public", "uploads");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, fileName), optimized, { flag: "wx" });
+  }
+  return { url: "/uploads/" + fileName, fileName, size: optimized.length };
 }
 
 /** Storage-provider documentation values for `.env.example`. */

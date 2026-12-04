@@ -1,9 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { getDb, type DbRow } from "@/lib/db";
+import { transaction, getDb, type DbRow } from "@/lib/db";
 import type { LeadershipRecord, CompanyRecord } from "@/lib/content/types";
 import { validateLeadership, validateCompany } from "@/lib/content/validators";
-import { recordActivity, type ActivityAction } from "@/lib/security/activity-log";
+import {
+  recordActivity,
+  type ActivityAction,
+} from "@/lib/security/activity-log";
 
 /** Who is performing the write (for the activity log). */
 export interface Actor {
@@ -12,13 +15,13 @@ export interface Actor {
   role: string;
 }
 
-function log(
+async function log(
   action: ActivityAction,
   actor: Actor,
   module: string,
-  target?: string
-): void {
-  recordActivity(action, actor.userId, {
+  target?: string,
+): Promise<void> {
+  await recordActivity(action, actor.userId, {
     userName: actor.name,
     role: actor.role,
     module,
@@ -56,25 +59,29 @@ function mapLeadershipRow(row: DbRow): LeadershipRecord {
   };
 }
 
-export function listLeadership(): LeadershipRecord[] {
+export async function listLeadership(): Promise<LeadershipRecord[]> {
   const handle = getDb();
-  const rows = handle
-    .prepare("SELECT * FROM leadership_members ORDER BY display_order ASC, full_name ASC")
-    .all() as DbRow[];
+  const rows = (await handle
+    .prepare(
+      "SELECT * FROM leadership_members ORDER BY display_order ASC, full_name ASC",
+    )
+    .all()) as DbRow[];
   return rows.map(mapLeadershipRow);
 }
 
-export function getLeadership(id: string): LeadershipRecord | null {
+export async function getLeadership(
+  id: string,
+): Promise<LeadershipRecord | null> {
   const handle = getDb();
-  const row = handle.prepare("SELECT * FROM leadership_members WHERE id = ?").get(id) as
-    | DbRow
-    | undefined;
+  const row = (await handle
+    .prepare("SELECT * FROM leadership_members WHERE id = ?")
+    .get(id)) as DbRow | undefined;
   return row ? mapLeadershipRow(row) : null;
 }
 
 export async function createLeadership(
   input: unknown,
-  actor: Actor
+  actor: Actor,
 ): Promise<LeadershipRecord> {
   const validated = validateLeadership(input);
   if (!validated.ok) throw new Error(validated.error);
@@ -83,12 +90,12 @@ export async function createLeadership(
   const handle = getDb();
   const id = randomUUID();
   const ts = now();
-  handle
+  await handle
     .prepare(
       `INSERT INTO leadership_members
         (id, role_key, role_label, full_name, photo, photo_alt, short_intro, biography,
          insight_heading, insight_statement, message_heading, message, display_order, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -106,36 +113,41 @@ export async function createLeadership(
       d.displayOrder,
       d.isActive ? 1 : 0,
       ts,
-      ts
+      ts,
     );
-  const created = getLeadership(id);
+  const created = await getLeadership(id);
   if (!created) throw new Error("Failed to create leadership member.");
-  log("LEADERSHIP_CREATED", actor, "LEADERSHIP_MANAGEMENT", created.fullName);
+  await log(
+    "LEADERSHIP_CREATED",
+    actor,
+    "LEADERSHIP_MANAGEMENT",
+    created.fullName,
+  );
   return created;
 }
 
 export async function updateLeadership(
   id: string,
   input: unknown,
-  actor: Actor
+  actor: Actor,
 ): Promise<LeadershipRecord | null> {
   const validated = validateLeadership(input);
   if (!validated.ok) throw new Error(validated.error);
   const d = validated.data;
 
   const handle = getDb();
-  const existing = handle.prepare("SELECT * FROM leadership_members WHERE id = ?").get(id) as
-    | DbRow
-    | undefined;
+  const existing = (await handle
+    .prepare("SELECT * FROM leadership_members WHERE id = ?")
+    .get(id)) as DbRow | undefined;
   if (!existing) return null;
 
-  handle
+  await handle
     .prepare(
       `UPDATE leadership_members SET
         role_key = ?, role_label = ?, full_name = ?, photo = ?, photo_alt = ?, short_intro = ?,
         biography = ?, insight_heading = ?, insight_statement = ?, message_heading = ?,
         message = ?, display_order = ?, is_active = ?, updated_at = ?
-       WHERE id = ?`
+       WHERE id = ?`,
     )
     .run(
       d.roleKey,
@@ -152,21 +164,34 @@ export async function updateLeadership(
       d.displayOrder,
       d.isActive ? 1 : 0,
       now(),
-      id
+      id,
     );
-  const updated = getLeadership(id);
-  log("LEADERSHIP_UPDATED", actor, "LEADERSHIP_MANAGEMENT", updated?.fullName ?? id);
+  const updated = await getLeadership(id);
+  await log(
+    "LEADERSHIP_UPDATED",
+    actor,
+    "LEADERSHIP_MANAGEMENT",
+    updated?.fullName ?? id,
+  );
   return updated;
 }
 
-export async function deleteLeadership(id: string, actor: Actor): Promise<boolean> {
+export async function deleteLeadership(
+  id: string,
+  actor: Actor,
+): Promise<boolean> {
   const handle = getDb();
-  const existing = handle.prepare("SELECT * FROM leadership_members WHERE id = ?").get(id) as
-    | DbRow
-    | undefined;
+  const existing = (await handle
+    .prepare("SELECT * FROM leadership_members WHERE id = ?")
+    .get(id)) as DbRow | undefined;
   if (!existing) return false;
-  handle.prepare("DELETE FROM leadership_members WHERE id = ?").run(id);
-  log("LEADERSHIP_DELETED", actor, "LEADERSHIP_MANAGEMENT", String(existing.full_name));
+  await handle.prepare("DELETE FROM leadership_members WHERE id = ?").run(id);
+  await log(
+    "LEADERSHIP_DELETED",
+    actor,
+    "LEADERSHIP_MANAGEMENT",
+    String(existing.full_name),
+  );
   return true;
 }
 /* ------------------------------------------------------------------------ */
@@ -177,6 +202,7 @@ function mapCompanyRow(row: DbRow): CompanyRecord {
   return {
     id: String(row.id),
     name: String(row.name ?? ""),
+    image: String(row.image || ""),
     logo: String(row.logo ?? ""),
     shortDescription: String(row.short_description ?? ""),
     fullDescription: String(row.full_description ?? ""),
@@ -192,21 +218,54 @@ function mapCompanyRow(row: DbRow): CompanyRecord {
   };
 }
 
-export function listCompanies(): CompanyRecord[] {
+export async function listCompanies(): Promise<CompanyRecord[]> {
   const handle = getDb();
-  const rows = handle
+  const rows = (await handle
     .prepare("SELECT * FROM companies ORDER BY display_order ASC, name ASC")
-    .all() as DbRow[];
+    .all()) as DbRow[];
   return rows.map(mapCompanyRow);
 }
 
-export function getCompany(id: string): CompanyRecord | null {
+export async function getCompany(id: string): Promise<CompanyRecord | null> {
   const handle = getDb();
-  const row = handle.prepare("SELECT * FROM companies WHERE id = ?").get(id) as DbRow | undefined;
+  const row = (await handle
+    .prepare("SELECT * FROM companies WHERE id = ?")
+    .get(id)) as DbRow | undefined;
   return row ? mapCompanyRow(row) : null;
 }
 
-export async function createCompany(input: unknown, actor: Actor): Promise<CompanyRecord> {
+function loggedCompanyWrite<T>(
+  actor: Actor,
+  action: string,
+  id: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const db = getDb();
+  return transaction(async () => {
+    const result = await operation();
+    await db
+      .prepare(
+        "INSERT INTO activity_logs(id,timestamp,action,user_id,user_name,role,module,target,status) VALUES(?,?,?,?,?,?,?,?,?)",
+      )
+      .run(
+        randomUUID(),
+        Date.now(),
+        action,
+        actor.userId,
+        actor.name,
+        actor.role,
+        "COMPANY_MANAGEMENT",
+        id,
+        "success",
+      );
+    return result;
+  });
+}
+
+export async function createCompany(
+  input: unknown,
+  actor: Actor,
+): Promise<CompanyRecord> {
   const validated = validateCompany(input);
   if (!validated.ok) throw new Error(validated.error);
   const d = validated.data;
@@ -214,85 +273,95 @@ export async function createCompany(input: unknown, actor: Actor): Promise<Compa
   const handle = getDb();
   const id = randomUUID();
   const ts = now();
-  handle
-    .prepare(
-      `INSERT INTO companies
-        (id, name, logo, short_description, full_description, category, website, status, founded,
+  return loggedCompanyWrite(actor, "COMPANY_CREATED", id, async () => {
+    await handle
+      .prepare(
+        `INSERT INTO companies
+        (id, name, image, logo, short_description, full_description, category, website, status, founded,
          display_order, featured, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(
-      id,
-      d.name,
-      d.logo,
-      d.shortDescription,
-      d.fullDescription,
-      d.category,
-      d.website,
-      d.status,
-      d.founded || null,
-      d.displayOrder,
-      d.featured ? 1 : 0,
-      d.isActive ? 1 : 0,
-      ts,
-      ts
-    );
-  const created = getCompany(id);
-  if (!created) throw new Error("Failed to create company.");
-  log("COMPANY_CREATED", actor, "COMPANY_MANAGEMENT", created.name);
-  return created;
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        d.name,
+        d.image || "",
+        d.logo,
+        d.shortDescription,
+        d.fullDescription,
+        d.category,
+        d.website,
+        d.status,
+        d.founded || null,
+        d.displayOrder,
+        d.featured ? 1 : 0,
+        d.isActive ? 1 : 0,
+        ts,
+        ts,
+      );
+    const created = await getCompany(id);
+    if (!created) throw new Error("Failed to create company.");
+    return created;
+  });
 }
 
 export async function updateCompany(
   id: string,
   input: unknown,
-  actor: Actor
+  actor: Actor,
 ): Promise<CompanyRecord | null> {
   const validated = validateCompany(input);
   if (!validated.ok) throw new Error(validated.error);
   const d = validated.data;
 
   const handle = getDb();
-  const existing = handle.prepare("SELECT * FROM companies WHERE id = ?").get(id) as
-    | DbRow
-    | undefined;
+  const existing = (await handle
+    .prepare("SELECT * FROM companies WHERE id = ?")
+    .get(id)) as DbRow | undefined;
   if (!existing) return null;
 
-  handle
-    .prepare(
-      `UPDATE companies SET
-        name = ?, logo = ?, short_description = ?, full_description = ?, category = ?,
+  return loggedCompanyWrite(actor, "COMPANY_UPDATED", id, async () => {
+    await handle
+      .prepare(
+        `UPDATE companies SET
+        name = ?, image = ?, logo = ?, short_description = ?, full_description = ?, category = ?,
         website = ?, status = ?, founded = ?, display_order = ?, featured = ?, is_active = ?, updated_at = ?
-       WHERE id = ?`
-    )
-    .run(
-      d.name,
-      d.logo,
-      d.shortDescription,
-      d.fullDescription,
-      d.category,
-      d.website,
-      d.status,
-      d.founded || null,
-      d.displayOrder,
-      d.featured ? 1 : 0,
-      d.isActive ? 1 : 0,
-      now(),
-      id
-    );
-  const updated = getCompany(id);
-  log("COMPANY_UPDATED", actor, "COMPANY_MANAGEMENT", updated?.name ?? id);
-  return updated;
+       WHERE id = ?`,
+      )
+      .run(
+        d.name,
+        d.image || "",
+        d.logo,
+        d.shortDescription,
+        d.fullDescription,
+        d.category,
+        d.website,
+        d.status,
+        d.founded || null,
+        d.displayOrder,
+        d.featured ? 1 : 0,
+        d.isActive ? 1 : 0,
+        now(),
+        id,
+      );
+    const updated = await getCompany(id);
+    return updated;
+  });
 }
 
-export async function deleteCompany(id: string, actor: Actor): Promise<boolean> {
+export async function deleteCompany(
+  id: string,
+  actor: Actor,
+): Promise<boolean> {
   const handle = getDb();
-  const existing = handle.prepare("SELECT * FROM companies WHERE id = ?").get(id) as
-    | DbRow
-    | undefined;
+  const existing = (await handle
+    .prepare("SELECT * FROM companies WHERE id = ?")
+    .get(id)) as DbRow | undefined;
   if (!existing) return false;
-  handle.prepare("DELETE FROM website_links WHERE company_id = ?").run(id);
-  handle.prepare("DELETE FROM companies WHERE id = ?").run(id);
-  log("COMPANY_DELETED", actor, "COMPANY_MANAGEMENT", String(existing.name));
-  return true;
+  return loggedCompanyWrite(actor, "COMPANY_DELETED", id, async () => {
+    await handle
+      .prepare("DELETE FROM website_links WHERE company_id = ?")
+      .run(id);
+    await handle.prepare("DELETE FROM companies WHERE id = ?").run(id);
+    return true;
+  });
 }

@@ -8,5 +8,5 @@ export const runtime = "nodejs";
 export async function GET(): Promise<NextResponse> {
   const guarded = await guardModule("ACTIVITY_LOGS");
   if (guarded.response) return guarded.response;
-  return ok(getActivityLog(200));
+  return ok(await getActivityLog(200));
 }
