@@ -8,9 +8,10 @@ export function officialValue(value: string): string {
     "[ CEO & MD Full Name ]": "JAYESH JADAV",
     "[ Chairman Full Name ]": "NAYNA JADAV",
     "info@tantragroup.com": "tantragroupofindustries@yahoo.com",
-    "+91 90000 00000": "9099948941",
+    "+91 90000 00000": "+91 9099948941",
     "https://www.tantragroup.com": "https://tantragroupofindustries.online",
-    "9099985145": "9099948941",
+    "9099948941": "+91 9099948941",
+    "9099985145": "+91 9099948941",
     "TANTRAGROUPOFINDUSTIRES@YAHOO.COM": "tantragroupofindustries@yahoo.com",
   };
   return Object.hasOwn(replacements, value) ? replacements[value] : value;

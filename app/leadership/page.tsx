@@ -35,6 +35,7 @@ export default async function LeadershipPage() {
         <LeadershipProfile
           key={profile.id}
           profile={profile}
+          responsibilities={content.leaderPreviews.find((leader) => leader.id === profile.id)?.introduction}
           reverse={index % 2 === 1}
         />
       ))}

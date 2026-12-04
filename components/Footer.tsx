@@ -1,3 +1,4 @@
+import { EmailLink, PhoneLink } from "@/components/ContactLinks";
 import { navigation } from "@/lib/data";
 import Link from "next/link";
 import { getSiteContent } from "@/lib/content/site";
@@ -78,8 +79,8 @@ export default async function Footer() {
             © {year} {branding.companyName}. All rights reserved.
           </p>
           <p>
-            {contact.email}
-            {contact.phone ? ` · ${contact.phone}` : ""}
+            <EmailLink email={contact.email} />
+            {contact.phone && <> · <PhoneLink phone={contact.phone} /></>}
           </p>
         </div>
       </div>

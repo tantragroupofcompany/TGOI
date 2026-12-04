@@ -1,3 +1,4 @@
+import { EmailLink, PhoneLink } from "@/components/ContactLinks";
 import { telephoneHref } from "@/data/official";
 import PageMessage from "@/components/PageMessage";
 import IntakeForm from "@/components/IntakeForm";
@@ -187,9 +188,9 @@ export default async function ContactPage() {
                       Enquiries
                     </h3>
                     <p className="mt-3 text-sm text-slate-600">
-                      {contact.email}
+                      <EmailLink email={contact.email} />
                       <br />
-                      {contact.phone}
+                      <PhoneLink phone={contact.phone} />
                     </p>
                   </div>
                 </div>

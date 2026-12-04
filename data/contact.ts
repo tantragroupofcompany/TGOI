@@ -25,7 +25,7 @@ export const contact = {
   subtitle: "Get in touch with TANTRA GROUP OF INDUSTRIES.",
   // Placeholder values (preserved from Phase 1) — replace before launch.
   email: "tantragroupofindustries@yahoo.com",
-  phone: "9099948941",
+  phone: "+91 9099948941",
   address:
     "147, NAVA PARA BAPASITARAM MADHULI PSE, BODIYA, GUJARAT, INDIA - 382245",
   website: "https://tantragroupofindustries.online",
