@@ -10,20 +10,31 @@ import {
   parseIntOr,
 } from "@/lib/validation/content";
 import { COMPANY_STATUSES } from "@/lib/content/types";
-import type { LeadershipInput, CompanyInput, WebsiteLinkInput, ContactInput, BrandingInput } from "@/lib/content/types";
+import type {
+  LeadershipInput,
+  CompanyInput,
+  WebsiteLinkInput,
+  ContactInput,
+  BrandingInput,
+} from "@/lib/content/types";
 
 const LEADERSHIP_ROLE_KEYS = ["FOUNDER", "CHAIRMAN", "CEO", "MD"] as const;
 
 export type Validated<T> = { ok: true; data: T } | { ok: false; error: string };
 
 function asRecord(input: unknown): Record<string, unknown> {
-  return typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
+  return typeof input === "object" && input !== null
+    ? (input as Record<string, unknown>)
+    : {};
 }
 
 export function validateLeadership(input: unknown): Validated<LeadershipInput> {
   const record = asRecord(input);
   if (!isOneOf(record.roleKey, LEADERSHIP_ROLE_KEYS)) {
-    return { ok: false, error: "roleKey must be FOUNDER, CHAIRMAN, CEO or MD." };
+    return {
+      ok: false,
+      error: "roleKey must be FOUNDER, CHAIRMAN, CEO or MD.",
+    };
   }
   const fullName = requiredString(record.fullName, 160, "Full name");
   if (fullName) return { ok: false, error: fullName };
@@ -55,7 +66,8 @@ export function validateCompany(input: unknown): Validated<CompanyInput> {
   const name = requiredString(record.name, 160, "Company name");
   if (name) return { ok: false, error: name };
   const website = optionalString(record.website, 500);
-  if (website && !isUrl(website)) return { ok: false, error: "Website URL is invalid." };
+  if (website && !isUrl(website))
+    return { ok: false, error: "Website URL is invalid." };
   if (!isOneOf(record.status, COMPANY_STATUSES)) {
     return { ok: false, error: "Company status is invalid." };
   }
@@ -63,6 +75,7 @@ export function validateCompany(input: unknown): Validated<CompanyInput> {
     ok: true,
     data: {
       name: String(record.name).trim(),
+      image: optionalString(record.image, 500),
       logo: optionalString(record.logo, 500),
       shortDescription: optionalString(record.shortDescription),
       fullDescription: optionalString(record.fullDescription),
@@ -77,11 +90,14 @@ export function validateCompany(input: unknown): Validated<CompanyInput> {
   };
 }
 
-export function validateWebsiteLink(input: unknown): Validated<WebsiteLinkInput> {
+export function validateWebsiteLink(
+  input: unknown,
+): Validated<WebsiteLinkInput> {
   const record = asRecord(input);
   const url = requiredString(record.url, 500, "Website URL");
   if (url) return { ok: false, error: url };
-  if (!isUrl(record.url as string)) return { ok: false, error: "Website URL is invalid." };
+  if (!isUrl(record.url as string))
+    return { ok: false, error: "Website URL is invalid." };
   const label = requiredString(record.label, 160, "Link label");
   if (label) return { ok: false, error: label };
   return {
@@ -99,16 +115,25 @@ export function validateWebsiteLink(input: unknown): Validated<WebsiteLinkInput>
 export function validateContact(input: unknown): Validated<ContactInput> {
   const record = asRecord(input);
   const email = optionalString(record.email, 200);
-  if (email && !isEmail(email)) return { ok: false, error: "Email address is invalid." };
+  if (email && !isEmail(email))
+    return { ok: false, error: "Email address is invalid." };
   const phone = optionalString(record.phone, 60);
-  if (phone && !isPhone(phone)) return { ok: false, error: "Phone number is invalid." };
+  if (phone && !isPhone(phone))
+    return { ok: false, error: "Phone number is invalid." };
   const website = optionalString(record.website, 500);
-  if (website && !isUrl(website)) return { ok: false, error: "Website URL is invalid." };
+  if (website && !isUrl(website))
+    return { ok: false, error: "Website URL is invalid." };
 
-  const socialFields = ["instagram", "facebook", "linkedin", "youtube"] as const;
+  const socialFields = [
+    "instagram",
+    "facebook",
+    "linkedin",
+    "youtube",
+  ] as const;
   for (const key of socialFields) {
     const value = optionalString(record[key], 500);
-    if (value && !isUrl(value)) return { ok: false, error: `${key} URL is invalid.` };
+    if (value && !isUrl(value))
+      return { ok: false, error: `${key} URL is invalid.` };
   }
 
   return {
@@ -137,8 +162,10 @@ export function validateBranding(input: unknown): Validated<BrandingInput> {
   if (shortName) return { ok: false, error: shortName };
   const logoPath = optionalString(record.logoPath, 500);
   const faviconPath = optionalString(record.faviconPath, 500);
-  if (logoPath && !logoPath.startsWith("/")) return { ok: false, error: "Logo path must be a site path." };
-  if (faviconPath && !faviconPath.startsWith("/")) return { ok: false, error: "Favicon path must be a site path." };
+  if (logoPath && !logoPath.startsWith("/"))
+    return { ok: false, error: "Logo path must be a site path." };
+  if (faviconPath && !faviconPath.startsWith("/"))
+    return { ok: false, error: "Favicon path must be a site path." };
   return {
     ok: true,
     data: {

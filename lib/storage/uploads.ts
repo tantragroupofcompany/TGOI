@@ -30,7 +30,12 @@ export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 function sniffImageType(buffer: Buffer): string | null {
   if (buffer.length < 12) return null;
   // PNG
-  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
     return "image/png";
   }
   // JPEG
@@ -39,8 +44,10 @@ function sniffImageType(buffer: Buffer): string | null {
   }
   // GIF
   if (
-    (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x38) ||
-    (buffer[12] === 0x47 && buffer[13] === 0x49 && buffer[14] === 0x46 && buffer[15] === 0x38)
+    buffer[0] === 0x47 &&
+    buffer[1] === 0x49 &&
+    buffer[2] === 0x46 &&
+    buffer[3] === 0x38
   ) {
     return "image/gif";
   }
@@ -85,10 +92,16 @@ export async function saveImage(file: File): Promise<StoredImage> {
   }
 
   const clientType = file.type || contentTypeFromExtension(file.name) || "";
-  if (!ALLOWED_IMAGE_TYPES[clientType]) {
+  if (
+    !Object.hasOwn(ALLOWED_IMAGE_TYPES, clientType) ||
+    contentTypeFromExtension(file.name) !== clientType
+  ) {
     throw new Error("Unsupported file type. Allowed: PNG, JPEG, WebP, GIF.");
   }
 
+  if (process.env.VERCEL && !process.env.BLOB_READ_WRITE_TOKEN)
+    throw new Error("Managed media storage is required.");
+  if (file.size > MAX_IMAGE_BYTES) throw new Error("Image exceeds 2 MB.");
   const buffer = Buffer.from(await file.arrayBuffer());
   if (buffer.length === 0) {
     throw new Error("The uploaded file is empty.");
@@ -104,6 +117,14 @@ export async function saveImage(file: File): Promise<StoredImage> {
 
   const extension = ALLOWED_IMAGE_TYPES[clientType][0];
   const fileName = `${Date.now().toString(36)}-${randomBytes(8).toString("hex")}${extension}`;
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const { put } = await import("@vercel/blob");
+    await put("images/" + fileName, buffer, {
+      access: "private",
+      contentType: sniffedType,
+    });
+    return { url: "/api/media/" + fileName, fileName, size: buffer.length };
+  }
   const folder = join(process.cwd(), "public", "uploads");
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, fileName), buffer);

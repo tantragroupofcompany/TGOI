@@ -1,66 +1,104 @@
 import "server-only";
-import Database from "node:sqlite";
-import { mkdirSync, existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  createClient,
+  type Client,
+  type Transaction,
+  type InValue,
+} from "@libsql/client";
 import { fallbackContent, fallbackLeadershipSeed } from "@/data/fallback-data";
-
-/**
- * TGOI database (Phase 4).
- *
- * Uses Node's built-in `node:sqlite` — a real SQL engine with zero native
- * dependencies, so it works on any environment that runs this codebase.
- *
- * Phase 4 stores content in a local SQLite file under data/tgoi.db (git
- * ignored, seeded from the static fallback content on first run). Production
- * can point DATABASE_URL at a managed file location or swap the store behind
- * this module (the read/write surface is intentionally small and database
- * agnostic). Migrations are versioned via PRAGMA user_version and are
- * additive — no destructive schema changes.
- */
-
 export interface DbRow {
   [key: string]: string | number | null;
 }
-
-let db: Database.DatabaseSync | null = null;
-let dbSource: "file" | "memory" = "file";
-
-function resolvePath(): string {
-  const configured = process.env.DATABASE_URL;
-  if (configured && (configured.startsWith("file:") || !configured.includes(":"))) {
-    const raw = configured.startsWith("file:") ? configured.slice(5) : configured;
-    return join(process.cwd(), raw);
-  }
-  return join(process.cwd(), "data", "tgoi.db");
+function adapter(client: Client | Transaction) {
+  return {
+    prepare(sql: string) {
+      const execute = (args: InValue[]) => client.execute({ sql, args });
+      return {
+        run: (...args: InValue[]) => execute(args),
+        get: async (...args: InValue[]) => (await execute(args)).rows[0],
+        all: async (...args: InValue[]) => (await execute(args)).rows,
+      };
+    },
+  };
 }
-
-export function getDb(): Database.DatabaseSync {
-  if (db) return db;
-
-  const path = resolvePath();
+let ready: Promise<ReturnType<typeof adapter>> | undefined;
+export function getDb() {
+  return (ready ??= initialize().catch((error) => {
+    ready = undefined;
+    throw error;
+  }));
+}
+async function initialize() {
+  const url = process.env.DATABASE_URL || "file:data/tgoi.db";
+  if (
+    process.env.VERCEL &&
+    (!/^(libsql|https):/.test(url) || !process.env.DATABASE_AUTH_TOKEN)
+  )
+    throw new Error("Managed database configuration required.");
+  const client = createClient({
+    url,
+    authToken: process.env.DATABASE_AUTH_TOKEN,
+  });
   try {
-    if (!existsSync(dirname(path))) {
-      mkdirSync(dirname(path), { recursive: true });
+    const handle = adapter(client);
+    // Existing installations run no DDL on the steady-state read path.
+    try {
+      if (
+        await handle
+          .prepare("SELECT id FROM portal_migrations WHERE id='portal-v2'")
+          .get()
+      )
+        return handle;
+    } catch (error) {
+      if (!String(error).includes("no such table")) throw error;
     }
-    db = new Database.DatabaseSync(path);
-    db.exec("PRAGMA journal_mode = WAL;");
-    dbSource = "file";
-  } catch {
-    // Read-only / unwritable build environments fall back to an in-memory DB.
-    db = new Database.DatabaseSync(":memory:");
-    dbSource = "memory";
+    const tx = await client.transaction("write");
+    try {
+      await tx.executeMultiple(SCHEMA_SQL);
+      if (
+        !(await tx.execute("PRAGMA table_info(companies)")).rows.some(
+          (r) => r.name === "image",
+        )
+      )
+        await tx.execute(
+          "ALTER TABLE companies ADD COLUMN image TEXT NOT NULL DEFAULT ''",
+        );
+      const writable = adapter(tx);
+      if (
+        !(await writable
+          .prepare("SELECT id FROM portal_migrations WHERE id='portal-v2'")
+          .get())
+      ) {
+        if (
+          !(await writable
+            .prepare("SELECT 1 FROM portal_migrations LIMIT 1")
+            .get())
+        )
+          await seedIfEmpty(writable);
+        await writable
+          .prepare("INSERT INTO portal_migrations VALUES ('portal-v2')")
+          .run();
+      }
+      await tx.commit();
+    } finally {
+      tx.close();
+    }
+    return handle;
+  } catch (error) {
+    client.close();
+    throw error;
   }
-
-  migrate();
-  seedIfEmpty();
-  return db;
 }
-
-export function isMemoryDb(): boolean {
-  return dbSource === "memory";
-}
-
 const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS portal_migrations (id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS sessions (digest TEXT PRIMARY KEY,user_id TEXT NOT NULL, expires INTEGER NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS password_rotation (user_id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS permissions (role TEXT NOT NULL,module TEXT NOT NULL,allowed INTEGER NOT NULL,PRIMARY KEY(role,module));
+CREATE TABLE IF NOT EXISTS throttles (key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS enquiries (id TEXT PRIMARY KEY,created INTEGER NOT NULL,name TEXT,email TEXT,mobile TEXT,subject TEXT,kind TEXT,message TEXT);
+CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY,title TEXT,category TEXT,qualifications TEXT,responsibilities TEXT,employment TEXT,location TEXT,description TEXT,published INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS applications (id TEXT PRIMARY KEY,job_id TEXT,position TEXT,name TEXT,email TEXT,mobile TEXT,qualification TEXT,experience TEXT,letter TEXT,resume BLOB NOT NULL,status TEXT,created INTEGER);
+CREATE TABLE IF NOT EXISTS pages (slug TEXT PRIMARY KEY,draft TEXT NOT NULL,published TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS corporate_users (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -142,8 +180,8 @@ CREATE TABLE IF NOT EXISTS branding (
   company_name TEXT NOT NULL DEFAULT 'TANTRA GROUP OF INDUSTRIES',
   short_name TEXT NOT NULL DEFAULT 'TGOI',
   tagline TEXT NOT NULL DEFAULT '',
-  logo_path TEXT NOT NULL DEFAULT '/logo/tgoi-logo.svg',
-  favicon_path TEXT NOT NULL DEFAULT '/icon.svg',
+  logo_path TEXT NOT NULL DEFAULT '/images/tgoi-logo.webp',
+  favicon_path TEXT NOT NULL DEFAULT '/icon.png',
   updated_at INTEGER NOT NULL
 );
 
@@ -166,24 +204,23 @@ CREATE TABLE IF NOT EXISTS activity_logs (
 );
 `;
 
-function migrate(): void {
-  const handle = db as Database.DatabaseSync;
-  handle.exec(SCHEMA_SQL);
-}
-function seedIfEmpty(): void {
-  const handle = db as Database.DatabaseSync;
+async function seedIfEmpty(handle: ReturnType<typeof adapter>) {
   const now = Date.now();
 
-  const leaderCount = (handle.prepare("SELECT COUNT(*) AS n FROM leadership_members").get() as DbRow).n;
+  const leaderCount = (
+    (await handle
+      .prepare("SELECT COUNT(*) AS n FROM leadership_members")
+      .get()) as DbRow
+  ).n;
   if (Number(leaderCount) === 0) {
     const insert = handle.prepare(
       `INSERT INTO leadership_members
         (id, role_key, role_label, full_name, photo, photo_alt, short_intro, biography,
          insight_heading, insight_statement, message_heading, message, display_order, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const row of fallbackLeadershipSeed) {
-      insert.run(
+      await insert.run(
         row.id,
         row.roleKey,
         row.roleLabel,
@@ -199,21 +236,23 @@ function seedIfEmpty(): void {
         row.displayOrder,
         1,
         now,
-        now
+        now,
       );
     }
   }
 
-  const companyCount = (handle.prepare("SELECT COUNT(*) AS n FROM companies").get() as DbRow).n;
+  const companyCount = (
+    (await handle.prepare("SELECT COUNT(*) AS n FROM companies").get()) as DbRow
+  ).n;
   if (Number(companyCount) === 0) {
     const insert = handle.prepare(
       `INSERT INTO companies
         (id, name, logo, short_description, full_description, category, website, status, founded,
          display_order, featured, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    fallbackContent.companies.forEach((c, index) => {
-      insert.run(
+    for (const [index, c] of fallbackContent.companies.entries()) {
+      await insert.run(
         c.id,
         c.name,
         c.logo,
@@ -227,29 +266,46 @@ function seedIfEmpty(): void {
         c.featured ? 1 : 0,
         1,
         now,
-        now
+        now,
       );
-    });
+    }
   }
 
-  const linkCount = (handle.prepare("SELECT COUNT(*) AS n FROM website_links").get() as DbRow).n;
+  const linkCount = (
+    (await handle
+      .prepare("SELECT COUNT(*) AS n FROM website_links")
+      .get()) as DbRow
+  ).n;
   if (Number(linkCount) === 0) {
     const insert = handle.prepare(
       `INSERT INTO website_links (id, company_id, url, label, display_order, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    fallbackContent.websiteLinks.forEach((link, index) => {
-      insert.run(link.id, link.companyId, link.url, link.label, index * 10, 1, now, now);
-    });
+    for (const [index, link] of fallbackContent.websiteLinks.entries()) {
+      await insert.run(
+        link.id,
+        link.companyId,
+        link.url,
+        link.label,
+        index * 10,
+        1,
+        now,
+        now,
+      );
+    }
   }
 
-  const contactCount = (handle.prepare("SELECT COUNT(*) AS n FROM contact_details").get() as DbRow).n;
+  const contactCount = (
+    (await handle
+      .prepare("SELECT COUNT(*) AS n FROM contact_details")
+      .get()) as DbRow
+  ).n;
   if (Number(contactCount) === 0) {
-    handle
+    await handle
       .prepare(
         `INSERT INTO contact_details
           (id, email, phone, address, website, office_hours, instagram, facebook, linkedin, youtube, note, notice, updated_at)
-         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         fallbackContent.contact.email,
@@ -263,16 +319,18 @@ function seedIfEmpty(): void {
         fallbackContent.contact.social.youtube,
         fallbackContent.contact.note,
         fallbackContent.contact.notice,
-        now
+        now,
       );
   }
 
-  const brandingCount = (handle.prepare("SELECT COUNT(*) AS n FROM branding").get() as DbRow).n;
+  const brandingCount = (
+    (await handle.prepare("SELECT COUNT(*) AS n FROM branding").get()) as DbRow
+  ).n;
   if (Number(brandingCount) === 0) {
-    handle
+    await handle
       .prepare(
         `INSERT INTO branding (id, company_name, short_name, tagline, logo_path, favicon_path, updated_at)
-         VALUES (1, ?, ?, ?, ?, ?, ?)`
+         VALUES (1, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         fallbackContent.branding.companyName,
@@ -280,16 +338,23 @@ function seedIfEmpty(): void {
         fallbackContent.branding.tagline,
         fallbackContent.branding.logoPath,
         fallbackContent.branding.faviconPath,
-        now
+        now,
       );
   }
 
-  const settingsCount = (handle.prepare("SELECT COUNT(*) AS n FROM settings").get() as DbRow).n;
+  const settingsCount = (
+    (await handle.prepare("SELECT COUNT(*) AS n FROM settings").get()) as DbRow
+  ).n;
   if (Number(settingsCount) === 0) {
-    const insert = handle.prepare("INSERT INTO settings (key, value) VALUES (?, ?)");
+    const insert = handle.prepare(
+      "INSERT INTO settings (key, value) VALUES (?, ?)",
+    );
     const settingsEntries = Object.entries(fallbackContent.settings);
     for (const [key, value] of settingsEntries) {
-      insert.run(key, typeof value === "boolean" ? (value ? "1" : "0") : String(value));
+      await insert.run(
+        key,
+        typeof value === "boolean" ? (value ? "1" : "0") : String(value),
+      );
     }
   }
 }

@@ -1,12 +1,14 @@
 "use client";
 
+import LogoutButton from "./LogoutButton";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { corporateNavItems } from "@/data/corporate-navigation";
-import type { CorporateSession } from "@/lib/auth/session";
+import type { CorporateNavItem } from "@/data/corporate-navigation";
 
 type Props = {
-  session: CorporateSession;
+  name: string;
+  role: string;
+  items: CorporateNavItem[];
 };
 
 /**
@@ -14,7 +16,7 @@ type Props = {
  * hiding modules the user is not authorized to access, and highlights the
  * active route. Becomes a slide-over mobile panel within the layout.
  */
-export default function CorporateSidebar({ session }: Props) {
+export default function CorporateSidebar({ name, role, items }: Props) {
   const pathname = usePathname();
 
   const isActive = (href: string) =>
@@ -24,7 +26,7 @@ export default function CorporateSidebar({ session }: Props) {
 
   return (
     <nav aria-label="Corporate dashboard" className="flex flex-col gap-1">
-      {corporateNavItems.map((item) => {
+      {items.map((item) => {
         const active = isActive(item.href);
         return (
           <Link
@@ -42,7 +44,10 @@ export default function CorporateSidebar({ session }: Props) {
         );
       })}
       <div className="mt-4 border-t border-white/10 pt-4">
-        <Link href="/" className="rounded-md px-4 py-2.5 text-sm font-semibold text-slate-400 transition hover:bg-white/5 hover:text-white">
+        <Link
+          href="/"
+          className="rounded-md px-4 py-2.5 text-sm font-semibold text-slate-400 transition hover:bg-white/5 hover:text-white"
+        >
           ← View Public Website
         </Link>
       </div>
@@ -50,9 +55,10 @@ export default function CorporateSidebar({ session }: Props) {
         <p className="px-2 text-[0.65rem] uppercase tracking-widest text-slate-500">
           Signed in as
         </p>
-        <p className="px-2 mt-1 text-sm font-semibold text-white">{session.name}</p>
-        <p className="px-2 text-xs text-gold-300">{session.role}</p>
+        <p className="px-2 mt-1 text-sm font-semibold text-white">{name}</p>
+        <p className="px-2 text-xs text-gold-300">{role}</p>
       </div>
+      <LogoutButton />
     </nav>
   );
 }

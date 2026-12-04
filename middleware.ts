@@ -14,6 +14,16 @@ export function middleware(request: NextRequest) {
   const hasSession = request.cookies.has(CORPORATE_SESSION_COOKIE);
   const { pathname } = request.nextUrl;
 
+  if (pathname.startsWith("/api/corporate/")) {
+    const origin = request.headers.get("origin");
+    if (
+      !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+      origin &&
+      origin !== request.nextUrl.protocol + "//" + request.headers.get("host")
+    )
+      return NextResponse.json({ error: "Invalid origin." }, { status: 403 });
+    return NextResponse.next();
+  }
   if (!hasSession) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/corporate/login";
@@ -26,5 +36,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/corporate/dashboard/:path*"],
+  matcher: ["/api/corporate/:path*", "/corporate/dashboard/:path*"],
 };

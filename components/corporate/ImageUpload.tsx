@@ -27,13 +27,17 @@ export default function ImageUpload({
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const res = await fetch("/api/corporate/uploads", { method: "POST", body: formData });
-      const data: { ok?: boolean; url?: string; error?: string } = await res.json().catch(() => ({}));
-      if (!res.ok || !data.url) {
+      const res = await fetch("/api/corporate/uploads", {
+        method: "POST",
+        body: formData,
+      });
+      const data: { ok?: boolean; data?: { url: string }; error?: string } =
+        await res.json().catch(() => ({}));
+      if (!res.ok || !data.data?.url) {
         setError(data.error || "Upload failed.");
         return;
       }
-      onChange(data.url);
+      onChange(data.data.url);
     } catch {
       setError("Upload failed. Please try again.");
     } finally {
@@ -46,7 +50,11 @@ export default function ImageUpload({
       <div className="flex items-center gap-4">
         {value && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt="" className="h-12 w-12 rounded-md bg-slate-800 object-contain" />
+          <img
+            src={value}
+            alt=""
+            className="h-12 w-12 rounded-md bg-slate-800 object-contain"
+          />
         )}
         <div className="flex-1">
           <input
@@ -83,7 +91,9 @@ export default function ImageUpload({
       </div>
       {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
       {value && (
-        <p className="mt-2 break-all text-xs text-slate-500">Current: {value}</p>
+        <p className="mt-2 break-all text-xs text-slate-500">
+          Current: {value}
+        </p>
       )}
     </div>
   );

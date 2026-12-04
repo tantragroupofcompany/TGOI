@@ -7,10 +7,12 @@ import { getSiteContent } from "@/lib/content/site";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/leadership" },
   title: "Our Leadership",
   description:
     "Meet the leadership team guiding the vision, strategy, and future growth of Tantra Group of Industries (TGOI).",
   openGraph: {
+    images: ["/images/tgoi-logo.webp"],
     title: "Our Leadership | Tantra Group of Industries",
     description:
       "Meet the leadership team guiding the vision, strategy, and future growth of TGOI.",
@@ -18,8 +20,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function LeadershipPage() {
-  const content = getSiteContent();
+export default async function LeadershipPage() {
+  const content = await getSiteContent();
   const profiles = content.leaderProfiles;
 
   return (

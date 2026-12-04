@@ -45,3 +45,9 @@ yarn-error.log*
 /dev-server.log
 *.log
 !/public/uploads/.gitkeep
+*.sqlite*
+*.db
+*.db-*
+*.bak
+/backups/
+*.sql

@@ -8,9 +8,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test-portal.mjs"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@vercel/blob": "^2.9.0",
     "bcryptjs": "^3.0.3",
     "next": "^15.5.24",
     "react": "^19.2.8",
@@ -31,6 +34,13 @@
     "node": ">=20.0.0"
   },
   "overrides": {
-    "es-abstract": "1.24.2"
+    "es-abstract": "1.24.2",
+    "@vercel/cli-config": {
+      "zod": "4.6.7"
+    },
+    "minimatch@3": {
+      "brace-expansion": "1.1.22"
+    },
+    "postcss": "8.5.26"
   }
 }

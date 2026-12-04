@@ -1,3 +1,5 @@
+import PageMessage from "@/components/PageMessage";
+import IntakeForm from "@/components/IntakeForm";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import PageHeader from "@/components/PageHeader";
@@ -9,10 +11,12 @@ import { getSiteContent } from "@/lib/content/site";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/contact" },
   title: "Contact Us",
   description:
     "Get in touch with Tantra Group of Industries (TGOI) for partnerships, media, careers, and general enquiries.",
   openGraph: {
+    images: ["/images/tgoi-logo.webp"],
     title: "Contact Us | Tantra Group of Industries",
     description:
       "Public contact information for the Tantra Group of Industries.",
@@ -22,32 +26,68 @@ export const metadata: Metadata = {
 
 const icons: Record<string, ReactNode> = {
   email: (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-6 w-6"
+    >
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="m3 7 9 6 9-6" />
     </svg>
   ),
   phone: (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-6 w-6"
+    >
       <path d="M4 5c0 8.3 6.7 15 15 15l1.5-4-4-1.5-2 2C11 15 9 13 10.5 9.5l2-2L11 3.5 7 5H4Z" />
     </svg>
   ),
   address: (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-6 w-6"
+    >
       <path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11Z" />
       <circle cx="12" cy="10" r="2.5" />
     </svg>
   ),
   website: (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-6 w-6"
+    >
       <circle cx="12" cy="12" r="9" />
       <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
     </svg>
   ),
 };
 
-export default function ContactPage() {
-  const content = getSiteContent();
+export default async function ContactPage() {
+  const content = await getSiteContent();
   const contact = content.contact;
 
   const dynamicChannels = [
@@ -62,14 +102,16 @@ export default function ContactPage() {
       id: "phone",
       label: "Phone",
       value: contact.phone,
-      href: contact.phone ? `tel:${contact.phone.replace(/\s+/g, "")}` : undefined,
+      href: contact.phone
+        ? `tel:${contact.phone.replace(/\s+/g, "")}`
+        : undefined,
       note: "Office hours",
     },
     {
       id: "address",
       label: "Office Address",
       value: contact.address,
-      note: "Registered office",
+      note: "Office location",
     },
     {
       id: "website",
@@ -132,12 +174,14 @@ export default function ContactPage() {
                 <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <h3 className="text-xs font-bold uppercase tracking-widest text-gold-700">
-                      Registered Office
+                      Office location
                     </h3>
                     <p className="mt-3 max-w-md leading-relaxed text-slate-600">
                       {contact.address}
                     </p>
-                    <p className="mt-2 text-xs text-slate-500">{contact.officeHours}</p>
+                    <p className="mt-2 text-xs text-slate-500">
+                      {contact.officeHours}
+                    </p>
                   </div>
                   <div className="shrink-0">
                     <h3 className="text-xs font-bold uppercase tracking-widest text-gold-700">
@@ -156,28 +200,25 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* Contact information notice */}
-      <section className="bg-white py-16 lg:py-24">
-        <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
-          <Reveal>
-            <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-night-900 text-gold-400">
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 8h.01M11 12h1v4h1" />
-              </svg>
-            </span>
-            <h2 className="mt-5 text-2xl font-bold tracking-tight text-night-900">
-              Contact Information Notice
-            </h2>
-            <p className="mx-auto mt-4 max-w-2xl leading-relaxed text-slate-600">
-              {contact.notice}
-            </p>
-            <p className="mx-auto mt-4 max-w-2xl text-sm text-slate-500">
-              {contact.note}
-            </p>
-          </Reveal>
-        </div>
+      <section className="portal-panel">
+        <a
+          href={
+            "https://www.google.com/maps/search/?api=1&query=" +
+            encodeURIComponent(contact.address)
+          }
+        >
+          View office address on Google Maps
+        </a>
+        <IntakeForm />
+        {Object.entries(contact.social)
+          .filter(([, url]) => /^https:\/\//.test(url))
+          .map(([label, url]) => (
+            <a key={label} href={url}>
+              {label}
+            </a>
+          ))}
       </section>
+      <PageMessage slug="contact" />
     </>
   );
 }

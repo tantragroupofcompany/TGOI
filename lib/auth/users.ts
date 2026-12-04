@@ -24,9 +24,9 @@ export interface CorporateUser {
 }
 
 /** Whether a production database connection or SQLite store is available. */
-export function isDatabaseConfigured(): boolean {
+export async function isDatabaseConfigured(): Promise<boolean> {
   try {
-    getDb();
+    await getDb();
     return true;
   } catch {
     return false;
@@ -38,16 +38,16 @@ export function isDatabaseConfigured(): boolean {
  * Queries the corporate_users table in the SQLite database.
  */
 export async function getUserForLogin(
-  identifier: string
+  identifier: string,
 ): Promise<CorporateUser | null> {
   try {
-    const handle = getDb();
+    const handle = await getDb();
     const normalized = identifier.trim().toLowerCase();
-    const row = handle
+    const row = (await handle
       .prepare(
-        "SELECT * FROM corporate_users WHERE LOWER(email) = ? OR LOWER(username) = ?"
+        "SELECT * FROM corporate_users WHERE LOWER(email) = ? OR LOWER(username) = ?",
       )
-      .get(normalized, normalized) as DbRow | undefined;
+      .get(normalized, normalized)) as DbRow | undefined;
 
     if (!row) return null;
 
@@ -71,14 +71,16 @@ export async function getUserForLogin(
 /** Records a successful login timestamp in the corporate_users table. */
 export async function updateLastLogin(
   userId: string,
-  timestamp: number
+  timestamp: number,
 ): Promise<void> {
   try {
-    const handle = getDb();
-    handle
-      .prepare("UPDATE corporate_users SET last_login_at = ?, updated_at = ? WHERE id = ?")
+    const handle = await getDb();
+    await handle
+      .prepare(
+        "UPDATE corporate_users SET last_login_at = ?, updated_at = ? WHERE id = ?",
+      )
       .run(timestamp, timestamp, userId);
   } catch {
     // Fail safe
   }
-}
+}

@@ -37,7 +37,19 @@ export const shoptantra: Company = {
 };
 
 /** All companies currently public. Add new companies by appending here. */
-export const companies: Company[] = [shoptantra];
+export const companies: Company[] = [
+  shoptantra,
+  ...["APPTANTRA", "PROJECTTANTRA", "FUTURE BUSINESS VENTURES"].map((name) => ({
+    id: name.toLowerCase().replaceAll(" ", "-"),
+    name,
+    logo: "",
+    description: "Further details will be announced by the group.",
+    category: "Business development",
+    website: "",
+    status: "upcoming" as const,
+    featured: false,
+  })),
+];
 
 /** Featured company spotlight entries (prime placement on /companies). */
 export const featuredCompanies: Company[] = companies.filter((c) => c.featured);

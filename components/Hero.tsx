@@ -1,4 +1,5 @@
-﻿import Link from "next/link";
+﻿import Image from "next/image";
+import Link from "next/link";
 
 export default function Hero({ intro }: { intro?: string }) {
   const text =
@@ -13,11 +14,19 @@ export default function Hero({ intro }: { intro?: string }) {
       </div>
 
       <div className="relative mx-auto max-w-7xl px-4 pb-24 pt-20 sm:px-6 sm:pt-28 lg:px-8">
+        <Image
+          priority
+          src="/images/tgoi-logo.webp"
+          width={360}
+          height={240}
+          alt="Official Tantra Group of Industries logo"
+          className="mb-8 w-44 rounded-xl lg:absolute lg:right-8 lg:top-28 lg:w-[30%]"
+        />
         <p className="inline-flex items-center gap-2 rounded-full border border-gold-500/30 bg-gold-500/10 px-4 py-1.5 text-[0.65rem] font-extrabold uppercase tracking-[0.25em] text-gold-300">
           Parent Company · TGOI
         </p>
 
-        <h1 className="mt-8 max-w-4xl text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
+        <h1 className="mt-8 max-w-[65%] max-lg:max-w-full text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
           TANTRA GROUP OF INDUSTRIES
         </h1>
 
@@ -29,11 +38,13 @@ export default function Hero({ intro }: { intro?: string }) {
           Shaping The Future.
         </p>
 
-        <p className="mt-8 max-w-2xl text-base leading-relaxed text-slate-400 sm:text-lg">{text}</p>
+        <p className="mt-8 max-w-2xl text-base leading-relaxed text-slate-400 sm:text-lg">
+          {text}
+        </p>
 
         <div className="mt-10 flex flex-col gap-4 sm:flex-row">
           <Link
-            href="/companies"
+            href="/company"
             className="inline-flex items-center justify-center rounded-md bg-gold-500 px-8 py-3.5 text-sm font-extrabold tracking-[0.12em] text-night-950 transition hover:bg-gold-400"
           >
             EXPLORE OUR COMPANIES

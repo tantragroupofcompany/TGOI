@@ -9,6 +9,8 @@ export type CorporateRole = "FOUNDER" | "CHAIRMAN" | "CEO" | "MD";
 
 /** Modules that corporate members may manage, now and in future phases. */
 export type CorporateModule =
+  | "PUBLISH"
+  | "EMPLOYMENT"
   | "LEADERSHIP_MANAGEMENT"
   | "COMPANY_MANAGEMENT"
   | "CONTACT_MANAGEMENT"
@@ -28,13 +30,14 @@ export const CORPORATE_ROLES: readonly CorporateRole[] = [
 export const ROLE_LABELS: Record<CorporateRole, string> = {
   FOUNDER: "Founder",
   CHAIRMAN: "Chairman",
-  CEO: "Chief Executive Officer",
+  CEO: "CEO & MD",
   MD: "Managing Director",
 };
 
 export function isCorporateRole(value: unknown): value is CorporateRole {
   return (
-    typeof value === "string" && (CORPORATE_ROLES as readonly string[]).includes(value)
+    typeof value === "string" &&
+    (CORPORATE_ROLES as readonly string[]).includes(value)
   );
 }
 
@@ -52,8 +55,13 @@ export function isCorporateRole(value: unknown): value is CorporateRole {
  * The map is the single place permission changes are made, so adjustments can
  * be applied later without touching authentication logic.
  */
-const ROLE_PERMISSIONS: Record<CorporateRole, Record<CorporateModule, boolean>> = {
+const ROLE_PERMISSIONS: Record<
+  CorporateRole,
+  Record<CorporateModule, boolean>
+> = {
   FOUNDER: {
+    EMPLOYMENT: true,
+    PUBLISH: true,
     LEADERSHIP_MANAGEMENT: true,
     COMPANY_MANAGEMENT: true,
     CONTACT_MANAGEMENT: true,
@@ -63,6 +71,8 @@ const ROLE_PERMISSIONS: Record<CorporateRole, Record<CorporateModule, boolean>> 
     ACTIVITY_LOGS: true,
   },
   CHAIRMAN: {
+    EMPLOYMENT: true,
+    PUBLISH: true,
     LEADERSHIP_MANAGEMENT: true,
     COMPANY_MANAGEMENT: true,
     CONTACT_MANAGEMENT: true,
@@ -72,6 +82,8 @@ const ROLE_PERMISSIONS: Record<CorporateRole, Record<CorporateModule, boolean>> 
     ACTIVITY_LOGS: true,
   },
   CEO: {
+    EMPLOYMENT: true,
+    PUBLISH: true,
     LEADERSHIP_MANAGEMENT: true,
     COMPANY_MANAGEMENT: true,
     CONTACT_MANAGEMENT: true,
@@ -81,6 +93,8 @@ const ROLE_PERMISSIONS: Record<CorporateRole, Record<CorporateModule, boolean>> 
     ACTIVITY_LOGS: true,
   },
   MD: {
+    EMPLOYMENT: true,
+    PUBLISH: true,
     LEADERSHIP_MANAGEMENT: true,
     COMPANY_MANAGEMENT: true,
     CONTACT_MANAGEMENT: true,
@@ -97,20 +111,22 @@ export const MODULES_FOR_ROLE: Record<CorporateRole, CorporateModule[]> =
     (Object.keys(ROLE_PERMISSIONS) as CorporateRole[]).map((role) => [
       role,
       (Object.keys(ROLE_PERMISSIONS[role]) as CorporateModule[]).filter(
-        (module) => ROLE_PERMISSIONS[role][module]
+        (module) => ROLE_PERMISSIONS[role][module],
       ),
-    ])
+    ]),
   ) as Record<CorporateRole, CorporateModule[]>;
 
 /** Reusable check: does a role have access to a given module? */
 export function hasPermission(
   role: CorporateRole,
-  module: CorporateModule
+  module: CorporateModule,
 ): boolean {
   return ROLE_PERMISSIONS[role]?.[module] === true;
 }
 
 /** Convenience: can this role access ANY corporate module at all? */
-export function isAuthorizedCorporateRole(role: unknown): role is CorporateRole {
+export function isAuthorizedCorporateRole(
+  role: unknown,
+): role is CorporateRole {
   return isCorporateRole(role);
 }

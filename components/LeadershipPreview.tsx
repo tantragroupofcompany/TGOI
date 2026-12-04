@@ -1,16 +1,23 @@
-﻿import Link from "next/link";
+﻿import CorporateAccessBanner from "./CorporateAccessBanner";
+import Link from "next/link";
 import type { PublicLeaderPreview } from "@/lib/content/types";
 import { fallbackContent } from "@/data/fallback-data";
 
-export default function LeadershipPreview({ leaders }: { leaders?: PublicLeaderPreview[] }) {
-  const list = leaders && leaders.length > 0 ? leaders : fallbackContent.leaderPreviews;
+export default function LeadershipPreview({
+  leaders,
+}: {
+  leaders?: PublicLeaderPreview[];
+}) {
+  const list = leaders ?? fallbackContent.leaderPreviews;
 
   return (
     <section className="bg-night-900 py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-gold-400">Leadership</p>
+            <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-gold-400">
+              Leadership
+            </p>
             <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
               GROUP LEADERSHIP
             </h2>
@@ -20,7 +27,15 @@ export default function LeadershipPreview({ leaders }: { leaders?: PublicLeaderP
             className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-[0.15em] text-gold-300 transition hover:text-gold-200"
           >
             VIEW FULL LEADERSHIP
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              aria-hidden="true"
+            >
               <path d="M5 12h14M13 6l6 6-6 6" />
             </svg>
           </Link>
@@ -39,15 +54,22 @@ export default function LeadershipPreview({ leaders }: { leaders?: PublicLeaderP
                   .slice(0, 2)
                   .join("")}
               </span>
-              <p className="mt-5 text-xs font-extrabold uppercase tracking-[0.2em] text-gold-400">{leader.role}</p>
-              <h3 className="mt-2 text-lg font-bold text-white">{leader.name}</h3>
+              <p className="mt-5 text-xs font-extrabold uppercase tracking-[0.2em] text-gold-400">
+                {leader.role}
+              </p>
+              <h3 className="mt-2 text-lg font-bold text-white">
+                {leader.name}
+              </h3>
               {leader.introduction && (
-                <p className="mt-3 text-sm leading-relaxed text-slate-400">{leader.introduction}</p>
+                <p className="mt-3 text-sm leading-relaxed text-slate-400">
+                  {leader.introduction}
+                </p>
               )}
             </article>
           ))}
         </div>
       </div>
+      <CorporateAccessBanner />
     </section>
   );
 }

@@ -4,7 +4,12 @@
  */
 
 /** Controlled company status values — no arbitrary statuses allowed. */
-export const COMPANY_STATUSES = ["LIVE", "DEVELOPMENT", "COMING_SOON", "INACTIVE"] as const;
+export const COMPANY_STATUSES = [
+  "LIVE",
+  "DEVELOPMENT",
+  "COMING_SOON",
+  "INACTIVE",
+] as const;
 export type CompanyStatus = (typeof COMPANY_STATUSES)[number];
 
 /** Public-facing subset of company statuses (INACTIVE is never public). */
@@ -35,6 +40,7 @@ export interface CompanyRecord {
   id: string;
   name: string;
   logo: string;
+  image?: string;
   shortDescription: string;
   fullDescription: string;
   category: string;
@@ -118,6 +124,7 @@ export interface PublicCompany {
   id: string;
   name: string;
   logo: string;
+  image?: string;
   description: string;
   category: string;
   website: string;
@@ -204,6 +211,7 @@ export interface LeadershipInput {
 export interface CompanyInput {
   name: string;
   logo: string;
+  image?: string;
   shortDescription: string;
   fullDescription: string;
   category: string;

@@ -23,15 +23,15 @@ export const contact = {
   title: "CONTACT US",
   subtitle: "Get in touch with TANTRA GROUP OF INDUSTRIES.",
   // Placeholder values (preserved from Phase 1) — replace before launch.
-  email: "info@tantragroup.com",
-  phone: "+91 90000 00000",
-  address: "Tantra Group of Industries, [Office Address Placeholder], India",
-  website: "https://www.tantragroup.com",
-  note: "Placeholder contact details — replace with verified corporate details before public launch.",
+  email: "TANTRAGROUPOFINDUSTIRES@YAHOO.COM",
+  phone: "9099985145",
+  address:
+    "147, NAVA PARA BAPASITARAM MADHULI PSE, BODIYA, GUJARAT, INDIA - 382245",
+  website: "https://tantragroupofindustries.online",
+  note: "",
   notice:
     "Public visitors may view company contact information only. Internal or corporate contacts are never made public, and there is no public editing of this information.",
-  officeHours:
-    "[ Office Hours Placeholder ] — e.g. Monday to Friday, 9:00 AM – 6:00 PM IST.",
+  officeHours: "",
 };
 
 /** Structured contact cards for the /contact page. */
