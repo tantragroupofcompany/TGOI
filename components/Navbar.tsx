@@ -18,7 +18,7 @@ export default function Navbar({
       <div className="utility">
         <div className="wrap">
           <span>GROUP CORPORATE PORTAL</span>
-          <Link href="/corporate/login">Corporate Login ↗</Link>
+          <span>INDIA</span>
         </div>
       </div>
       <nav className="wrap navrow" aria-label="Main navigation">

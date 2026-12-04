@@ -20,7 +20,7 @@ export default async function Footer() {
                     : branding.logoPath
                 }
                 alt={`${branding.companyName} logo`}
-                className="h-10 w-10"
+                className="h-12 w-auto object-contain"
               />
               <div>
                 <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-white">

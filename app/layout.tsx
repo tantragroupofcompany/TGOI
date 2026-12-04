@@ -18,13 +18,14 @@ export const metadata: Metadata = {
   },
   description:
     "Official website of TANTRA GROUP OF INDUSTRIES — a parent company building businesses, creating opportunities, and shaping the future.",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.png" },
   openGraph: {
     title: "TANTRA GROUP OF INDUSTRIES (TGOI)",
     description:
       "Official website of TANTRA GROUP OF INDUSTRIES — building businesses, creating opportunities, and shaping the future.",
     url: SITE_URL,
     siteName: "Tantra Group of Industries",
+    images: ["/logo/official.webp"],
     locale: "en_US",
     type: "website",
   },

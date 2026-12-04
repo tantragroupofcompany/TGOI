@@ -196,6 +196,97 @@ try {
     if (expected)
       assert.ok(result.includes(expected), path + ": missing " + expected);
   }
+  const bootstrapSecrets = Object.fromEntries(
+    ["FOUNDER", "CEO_MD", "CHAIRMAN"].map((role) => [
+      role,
+      randomBytes(18).toString("hex"),
+    ]),
+  );
+  const boot = spawnSync(
+    process.execPath,
+    ["scripts/bootstrap-leadership.mjs"],
+    { input: JSON.stringify(bootstrapSecrets), env },
+  );
+  assert.equal(boot.status, 0, boot.stderr.toString());
+  const accounts = {};
+  for (const [role, identifier] of [
+    ["FOUNDER", "founder_2026"],
+    ["CEO_MD", "ceo_2026"],
+    ["CHAIRMAN", "chairman_2026"],
+  ]) {
+    const submit = (password, newPassword) =>
+      fetch(base + "/api/corporate/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          identifier,
+          password,
+          newPassword,
+          accessCode: credentials.accessCode,
+        }),
+      });
+    const first = await submit(bootstrapSecrets[role]);
+    assert.equal(first.status, 428);
+    assert.equal(first.headers.get("set-cookie"), null);
+    const rotated = await submit(
+      bootstrapSecrets[role],
+      randomBytes(20).toString("hex"),
+    );
+    assert.equal(rotated.status, 200);
+    assert.equal((await rotated.json()).user.role, role);
+    accounts[role] = rotated.headers.get("set-cookie").split(";")[0];
+    assert.equal((await submit(bootstrapSecrets[role])).status, 401);
+  }
+  const usersPath = "/corporate/dashboard/users";
+  const manage = await (
+    await fetch(base + usersPath, { headers: { cookie: accounts.FOUNDER } })
+  ).text();
+  const roleForm = [...manage.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)]
+    .map((m) => m[0])
+    .find(
+      (f) => f.includes('value="CHAIRMAN"') && f.includes("Save permissions"),
+    );
+  assert.ok(roleForm);
+  const fd = new FormData();
+  for (const [tag] of roleForm.matchAll(/<input[^>]*>/g)) {
+    const name = tag.match(/ name="([^"]+)"/)?.[1];
+    if (
+      name &&
+      (tag.includes('type="hidden"') ||
+        (tag.includes("checked") && name !== "COMPANY_MANAGEMENT"))
+    )
+      fd.set(
+        name,
+        (tag.match(/ value="([^"]*)"/)?.[1] || "on")
+          .replaceAll("&quot;", '"')
+          .replaceAll("&amp;", "&"),
+      );
+  }
+  assert.ok(
+    (
+      await fetch(base + usersPath, {
+        method: "POST",
+        headers: { cookie: accounts.FOUNDER, origin: base },
+        body: fd,
+      })
+    ).ok,
+  );
+  for (const [role, code] of [
+    ["CHAIRMAN", 403],
+    ["CEO_MD", 200],
+    ["FOUNDER", 200],
+  ])
+    assert.equal(
+      (
+        await fetch(base + "/api/corporate/companies", {
+          headers: { cookie: accounts[role] },
+        })
+      ).status,
+      code,
+    );
+  console.log(
+    "Verified three bootstrap identities, forced password rotation and immediate founder permission changes.",
+  );
   const company = {
     name: tag,
     category: "Test",

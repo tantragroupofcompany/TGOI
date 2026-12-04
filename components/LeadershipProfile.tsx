@@ -30,7 +30,10 @@ export default function LeadershipProfile({
           {/* Photo / placeholder */}
           <Reveal className={reverse ? "lg:order-2" : ""}>
             <div className="relative overflow-hidden rounded-2xl bg-night-900 shadow-xl">
-              <div aria-hidden="true" className="absolute inset-0 bg-glow-gold" />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-glow-gold"
+              />
               <div className="relative flex aspect-[4/3] items-center justify-center">
                 {profile.photo ? (
                   <Image
@@ -81,24 +84,28 @@ export default function LeadershipProfile({
             </p>
 
             {/* Personal insight */}
-            <div className="mt-7 rounded-xl border-l-4 border-gold-500 bg-slate-50 p-6">
-              <h3 className="text-sm font-bold uppercase tracking-wide text-night-900">
-                {profile.insightHeading}
-              </h3>
-              <p className="mt-2 leading-relaxed text-night-800">
-                {profile.insightStatement}
-              </p>
-            </div>
+            {profile.insightStatement && (
+              <div className="mt-7 rounded-xl border-l-4 border-gold-500 bg-slate-50 p-6">
+                <h3 className="text-sm font-bold uppercase tracking-wide text-night-900">
+                  {profile.insightHeading}
+                </h3>
+                <p className="mt-2 leading-relaxed text-night-800">
+                  {profile.insightStatement}
+                </p>
+              </div>
+            )}
 
             {/* Message */}
-            <div className="mt-6">
-              <h3 className="text-sm font-bold uppercase tracking-wide text-gold-700">
-                {profile.messageHeading}
-              </h3>
-              <p className="mt-2 leading-relaxed text-slate-600">
-                {profile.message}
-              </p>
-            </div>
+            {profile.message && (
+              <div className="mt-6">
+                <h3 className="text-sm font-bold uppercase tracking-wide text-gold-700">
+                  {profile.messageHeading}
+                </h3>
+                <p className="mt-2 leading-relaxed text-slate-600">
+                  {profile.message}
+                </p>
+              </div>
+            )}
           </Reveal>
         </div>
       </div>

@@ -8,7 +8,8 @@ import bcrypt from "bcryptjs";
 const [operation, email, username, role, name] = process.argv.slice(2);
 if (
   !["create", "reset"].includes(operation) ||
-  !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || "") ||
+  (operation === "create" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || "")) ||
+  !email ||
   process.stdin.isTTY
 )
   throw Error("Supply operation, email and password via private stdin.");
@@ -47,9 +48,9 @@ try {
   } else {
     const account = await db
       .prepare(
-        "SELECT id FROM corporate_users WHERE lower(email)=? AND is_active=1",
+        "SELECT id FROM corporate_users WHERE (lower(email)=? OR lower(username)=?) AND is_active=1",
       )
-      .get(email.toLowerCase());
+      .get(email.toLowerCase(), email.toLowerCase());
     if (!account) throw Error("No active account.");
     id = account.id;
     await db

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { hasPermission } from "@/lib/auth/permissions";
+import type { CorporateModule } from "@/lib/auth/permissions";
 import { corporateNavItems } from "@/data/corporate-navigation";
 import type { CorporateSession } from "@/lib/auth/session";
 
 type Props = {
+  modules: CorporateModule[];
   session: Pick<CorporateSession, "name" | "role">;
 };
 
@@ -15,7 +16,7 @@ type Props = {
  * hiding modules the user is not authorized to access, and highlights the
  * active route. Becomes a slide-over mobile panel within the layout.
  */
-export default function CorporateSidebar({ session }: Props) {
+export default function CorporateSidebar({ session, modules }: Props) {
   const pathname = usePathname();
 
   const isActive = (href: string) =>
@@ -26,9 +27,7 @@ export default function CorporateSidebar({ session }: Props) {
   return (
     <nav aria-label="Corporate dashboard" className="flex flex-col gap-1">
       {corporateNavItems
-        .filter(
-          (item) => !item.module || hasPermission(session.role, item.module),
-        )
+        .filter((item) => !item.module || modules.includes(item.module))
         .map((item) => {
           const active = isActive(item.href);
           return (

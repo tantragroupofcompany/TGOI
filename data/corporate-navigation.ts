@@ -9,14 +9,19 @@ export interface CorporateNavItem {
 
 /** Sidebar navigation for the protected corporate dashboard. */
 export const corporateNavItems: CorporateNavItem[] = [
-  { label: "Dashboard", href: "/corporate/dashboard", module: null },
+  {
+    label: "Corporate users",
+    href: "/corporate/dashboard/users",
+    module: "SETTINGS",
+  },
+  { label: "Overview", href: "/corporate/dashboard", module: null },
   {
     label: "Leadership",
     href: "/corporate/dashboard/leadership",
     module: "LEADERSHIP_MANAGEMENT",
   },
   {
-    label: "Companies",
+    label: "Company & business divisions",
     href: "/corporate/dashboard/companies",
     module: "COMPANY_MANAGEMENT",
   },
@@ -31,8 +36,23 @@ export const corporateNavItems: CorporateNavItem[] = [
     module: "BRANDING_MANAGEMENT",
   },
   {
-    label: "Content",
-    href: "/corporate/dashboard/operations?mode=Content",
+    label: "Home page",
+    href: "/corporate/dashboard/operations?mode=Content&section=Home",
+    module: "WEBSITE_MANAGEMENT",
+  },
+  {
+    label: "Introduction",
+    href: "/corporate/dashboard/operations?mode=Content&section=Introduction",
+    module: "WEBSITE_MANAGEMENT",
+  },
+  {
+    label: "About",
+    href: "/corporate/dashboard/operations?mode=Content&section=About",
+    module: "WEBSITE_MANAGEMENT",
+  },
+  {
+    label: "Content approval",
+    href: "/corporate/dashboard/operations?mode=Content&drafts=1",
     module: "WEBSITE_MANAGEMENT",
   },
   {

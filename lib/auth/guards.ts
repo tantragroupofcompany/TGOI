@@ -2,7 +2,8 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { getSession, type CorporateSession } from "@/lib/auth/session";
 import { recordActivity } from "@/lib/security/activity-log";
-import { hasPermission, type CorporateModule } from "@/lib/auth/permissions";
+import { allowedModules } from "./effective";
+import { type CorporateModule } from "@/lib/auth/permissions";
 
 export type { CorporateSession };
 
@@ -32,7 +33,7 @@ export async function requirePermission(
   if ("response" in guard) {
     return guard;
   }
-  if (!hasPermission(guard.session.role, module)) {
+  if (!(await allowedModules(guard.session.role)).includes(module)) {
     await recordActivity("UNAUTHORIZED_ACCESS", guard.session.userId, {
       module,
     });
@@ -53,7 +54,7 @@ export async function pageHasModulePermission(
 ): Promise<boolean> {
   const session = await getSession();
   if (!session) return false;
-  if (!hasPermission(session.role, module)) {
+  if (!(await allowedModules(session.role)).includes(module)) {
     await recordActivity("UNAUTHORIZED_ACCESS", session.userId, { module });
     return false;
   }

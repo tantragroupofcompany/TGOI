@@ -1,7 +1,8 @@
+import { allowedModules } from "@/lib/auth/effective";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession } from "@/lib/auth/session";
-import { ROLE_LABELS, MODULES_FOR_ROLE } from "@/lib/auth/permissions";
+import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { corporateNavItems } from "@/data/corporate-navigation";
 
 export const metadata: Metadata = {
@@ -17,9 +18,9 @@ export default async function CorporateDashboardPage() {
     return null;
   }
 
-  const allowedModules = new Set(MODULES_FOR_ROLE[session.role]);
+  const granted = new Set(await allowedModules(session.role));
   const accessible = corporateNavItems.filter(
-    (item) => item.module === null || allowedModules.has(item.module)
+    (item) => item.module === null || granted.has(item.module),
   );
 
   return (
@@ -32,14 +33,17 @@ export default async function CorporateDashboardPage() {
           CORPORATE MANAGEMENT SYSTEM
         </h1>
         <p className="mt-3 text-slate-300">
-          Welcome, <span className="font-semibold text-white">{session.name}</span>.
-          Your role:{" "}
+          Welcome,{" "}
+          <span className="font-semibold text-white">{session.name}</span>. Your
+          role:{" "}
           <span className="font-semibold text-gold-300">
             {ROLE_LABELS[session.role] || session.role}
           </span>
         </p>
         <p className="mt-2 text-sm text-slate-400">
-          This secure management suite provides centralized corporate control over leadership profiles, company portfolios, contact information, branding assets, and activity logs.
+          This secure management suite provides centralized corporate control
+          over leadership profiles, company portfolios, contact information,
+          branding assets, and activity logs.
         </p>
       </section>
 
@@ -55,7 +59,9 @@ export default async function CorporateDashboardPage() {
               className="rounded-xl border border-white/10 bg-white/[0.03] p-6 transition hover:border-gold-400 hover:bg-white/[0.06]"
             >
               <h3 className="font-semibold text-white">{item.label}</h3>
-              <p className="mt-1 text-xs text-slate-400">Protected corporate module</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Protected corporate module
+              </p>
             </Link>
           ))}
         </div>

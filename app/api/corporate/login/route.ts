@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateCorporateLoginInput } from "@/lib/validation/corporate";
 import { authenticateCorporateUser } from "@/lib/auth/corporate-auth";
+import bcrypt from "bcryptjs";
+import { randomUUID } from "node:crypto";
+import { getDb, transaction } from "@/lib/db";
 import { createSession } from "@/lib/auth/session";
 import {
   isRateLimited,
@@ -57,12 +60,65 @@ export async function POST(req: NextRequest) {
   }
 
   // Create the secure HttpOnly session and only then succeed.
-  await createSession({
-    userId: result.userId,
-    name: result.name,
-    role: result.role,
-    email: result.email,
+  const db = getDb(),
+    key = "rotate:" + result.userId;
+  const needsChange = await db
+    .prepare("SELECT value FROM settings WHERE key=?")
+    .get(key);
+  const replacement = (body as Record<string, unknown>).newPassword;
+  if (
+    needsChange &&
+    (typeof replacement !== "string" ||
+      replacement.length < 14 ||
+      Buffer.byteLength(replacement) > 72 ||
+      replacement === validated.data.password)
+  )
+    return NextResponse.json(
+      {
+        changeRequired: true,
+        error:
+          "Choose a new password of at least 14 characters (maximum 72 bytes).",
+      },
+      { status: 428 },
+    );
+  const hash = needsChange
+    ? await bcrypt.hash(replacement as string, 12)
+    : null;
+  const issued = await transaction(async () => {
+    // The conditional write also locks the account against concurrent reset or deactivation.
+    const claimed = await db
+      .prepare(
+        "UPDATE corporate_users SET password_hash=? WHERE id=? AND password_hash=? AND is_active=1",
+      )
+      .run(
+        hash || result.authenticatedHash,
+        result.userId,
+        result.authenticatedHash,
+      );
+    if (!claimed.changes) return false;
+    if (hash) {
+      await db.prepare("DELETE FROM settings WHERE key=?").run(key);
+      await db
+        .prepare("DELETE FROM corporate_sessions WHERE user_id=?")
+        .run(result.userId);
+      await db
+        .prepare(
+          "INSERT INTO activity_logs(id,timestamp,action,module,target,status) VALUES(?,?,?,?,?,?)",
+        )
+        .run(
+          randomUUID(),
+          Date.now(),
+          "FIRST_PASSWORD_CHANGED",
+          "Security",
+          result.userId,
+          "success",
+        );
+    }
+    await createSession(result);
+    return true;
   });
+  if (!issued)
+    return NextResponse.json({ error: GENERIC_LOGIN_ERROR }, { status: 401 });
   await resetAttempts(ip);
 
   return NextResponse.json({

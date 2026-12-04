@@ -14,7 +14,13 @@ export const dynamic = "force-dynamic";
 export default async function Operations({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string; page?: string }>;
+  searchParams: Promise<{
+    mode?: string;
+    page?: string;
+    section?: string;
+    drafts?: string;
+    q?: string;
+  }>;
 }) {
   const q = await searchParams,
     mode = modes.includes(q.mode as Mode) ? (q.mode as Mode) : "Content",
@@ -36,9 +42,41 @@ export default async function Operations({
       "SELECT a.id,a.name,a.email,a.mobile,a.qualification,a.experience,a.cover,a.status,a.created_at AS created_at,j.title FROM applications a JOIN jobs j ON a.job_id=j.id",
     Enquiries: "SELECT * FROM enquiries",
   }[mode];
+  const where: string[] = [],
+    args: string[] = [];
+  const section =
+    mode === "Content" && sections.includes(q.section || "") ? q.section : "";
+  if (section) {
+    where.push("section=?");
+    args.push(section);
+  }
+  if (mode === "Content" && q.drafts === "1") where.push("published=0");
+  const term = (q.q || "").trim().slice(0, 100);
+  if (term) {
+    const col =
+      mode === "Applications"
+        ? "a.name"
+        : mode === "Enquiries"
+          ? "subject"
+          : "title";
+    where.push("LOWER(" + col + ") LIKE ?");
+    args.push("%" + term.toLowerCase() + "%");
+  }
+  const suffix = where.length
+    ? (mode === "Vacancies" ? " AND " : " WHERE ") + where.join(" AND ")
+    : "";
+  const paging =
+    "?" +
+    new URLSearchParams({
+      mode,
+      section: section || "",
+      drafts: q.drafts === "1" ? "1" : "",
+      q: term,
+    }).toString() +
+    "&page=";
   const rows = (await getDb()
-    .prepare(sql + " ORDER BY created_at DESC LIMIT 21 OFFSET ?")
-    .all(page * 20)) as DbRow[];
+    .prepare(sql + suffix + " ORDER BY created_at DESC LIMIT 21 OFFSET ?")
+    .all(...args, page * 20)) as DbRow[];
   const edit = (r: DbRow) => (
     <PortalForm admin button="Save changes">
       <input type="hidden" name="mode" value={mode} />
@@ -49,7 +87,7 @@ export default async function Operations({
             Section
             <select
               name="section"
-              defaultValue={String(r.section || "Introduction")}
+              defaultValue={String(r.section || section || "Introduction")}
             >
               {sections.map((s) => (
                 <option key={s}>{s}</option>
@@ -142,7 +180,22 @@ export default async function Operations({
   );
   return (
     <section className="paper p-6 rounded-lg">
-      <h1 className="text-3xl font-semibold">{mode}</h1>
+      <h1 className="text-3xl font-semibold">
+        {section || (q.drafts === "1" ? "Content approval" : mode)}
+      </h1>
+      <form method="get" className="flex flex-wrap gap-2">
+        <input type="hidden" name="mode" value={mode} />
+        <input type="hidden" name="section" value={section || ""} />
+        <input type="hidden" name="drafts" value={q.drafts || ""} />
+        <input
+          aria-label="Search records"
+          name="q"
+          defaultValue={term}
+          maxLength={100}
+          placeholder="Search records"
+        />
+        <button>Search</button>
+      </form>
       <nav className="flex flex-wrap gap-4 my-6">
         {modes.map((m) => (
           <Link key={m} href={"?mode=" + m}>
@@ -167,12 +220,8 @@ export default async function Operations({
         </details>
       ))}
       <div className="flex gap-4">
-        {page > 0 && (
-          <Link href={"?mode=" + mode + "&page=" + (page - 1)}>Previous</Link>
-        )}
-        {rows.length > 20 && (
-          <Link href={"?mode=" + mode + "&page=" + (page + 1)}>Next</Link>
-        )}
+        {page > 0 && <Link href={paging + (page - 1)}>Previous</Link>}
+        {rows.length > 20 && <Link href={paging + (page + 1)}>Next</Link>}
       </div>
     </section>
   );

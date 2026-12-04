@@ -20,6 +20,7 @@ export const metadata: Metadata = {
     title: "TANTRA GROUP OF INDUSTRIES (TGOI)",
     description:
       "Building Businesses. Creating Opportunities. Shaping The Future.",
+    images: ["/logo/official.webp"],
     type: "website",
   },
 };
@@ -29,7 +30,31 @@ export default async function HomePage() {
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            name: content.branding.companyName,
+            alternateName: "TGOI",
+            url: "https://www.tantragroupofindustries.online",
+            logo: "https://www.tantragroupofindustries.online/logo/official.webp",
+            email: content.contact.email,
+            telephone: content.contact.phone,
+            address: content.contact.address,
+            member: content.leaderProfiles.map((p) => ({
+              "@type": "Person",
+              name: p.name,
+              jobTitle: p.role,
+            })),
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
       <Hero />
+      <section className="wrap">
+        <Published section="Home" />
+      </section>
       <Directory companies={content.companies} />
       <About />
       <VisionMission />
@@ -40,9 +65,7 @@ export default async function HomePage() {
           <Link href="/employment">View current openings →</Link>
         </div>
       </section>
-      {content.leaderPreviews.length > 0 && (
-        <LeadershipPreview leaders={content.leaderPreviews} />
-      )}
+      <LeadershipPreview leaders={content.leaderPreviews} />
       {content.leaderProfiles.some((p) => p.message) && (
         <section className="paper">
           <div className="wrap">

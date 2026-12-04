@@ -45,6 +45,7 @@ export async function authenticateCorporateUser(input: {
 }): Promise<
   | {
       ok: true;
+      authenticatedHash: string;
       userId: string;
       name: string;
       role: CorporateRole;
@@ -97,6 +98,7 @@ export async function authenticateCorporateUser(input: {
 
   return {
     ok: true,
+    authenticatedHash: user.passwordHash,
     userId: user.id,
     name: user.name,
     role: user.role,

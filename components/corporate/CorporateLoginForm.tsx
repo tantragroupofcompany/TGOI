@@ -19,6 +19,8 @@ export default function CorporateLoginForm() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [change, setChange] = useState(false),
+    [newPassword, setNewPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,18 +34,21 @@ export default function CorporateLoginForm() {
       const res = await fetch("/api/corporate/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessCode, identifier, password }),
+        body: JSON.stringify({ accessCode, identifier, password, newPassword }),
       });
 
       if (res.ok) {
         // Full navigation ensures the HttpOnly session cookie is set before the
         // protected dashboard mounts.
         window.location.assign(
-          next.startsWith("/") ? next : "/corporate/dashboard",
+          /^\/corporate\/dashboard(?:\/|\?|$)/.test(next)
+            ? next
+            : "/corporate/dashboard",
         );
         return;
       }
 
+      if (res.status === 428) setChange(true);
       const data: { error?: string } = await res.json().catch(() => ({}));
       // The server never reveals which field failed.
       setError(data.error || "Invalid corporate access credentials.");
@@ -181,6 +186,19 @@ export default function CorporateLoginForm() {
         </div>
       </div>
 
+      {change && (
+        <label className="block mt-5">
+          New password
+          <input
+            className={inputClasses}
+            type="password"
+            autoComplete="new-password"
+            minLength={14}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+          />
+        </label>
+      )}
       <button
         type="submit"
         disabled={loading}

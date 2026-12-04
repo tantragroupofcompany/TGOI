@@ -14,8 +14,11 @@ export default async function About() {
     <>
       <PublicPage label="05 / About" title="About the group">
         <p>{c.heroIntro}</p>
-        <h2>Corporate leadership</h2>
+        <h2 id="leadership">Corporate leadership</h2>
         <p>Founder · Chairman · CEO &amp; Managing Director</p>
+        <a href="/corporate/login" className="text-sm underline">
+          Corporate Access
+        </a>
         <Published section="About" />
       </PublicPage>
       {c.leaderProfiles.map((p) => (

@@ -348,3 +348,12 @@ body {
     scroll-behavior: auto;
   }
 }
+
+.corporate-workspace {background:#f3f6fa;color:#17334f}
+.corporate-workspace aside {background:#0b2643;border-radius:1rem;padding:1rem}
+.corporate-workspace .dashboard-content {background:white;padding:clamp(1rem,3vw,2rem);border-radius:1rem}
+.dashboard-content :is(.text-white,.text-slate-300,.text-slate-400,.text-gold-300,.text-gold-400){color:#254460}
+.dashboard-content :is(.bg-night-900,.bg-night-950){background:#f2f5f9;color:#142d44}
+.dashboard-content :is(input,select,textarea){color:#15324a;background:white;border:1px solid #9cabb9;border-radius:.35rem}
+.dashboard-content [class*="border-white"]{border-color:#d5dfe7}
+.corporate-workspace aside [aria-current="page"]{background:#ff9d45;color:#152d41}

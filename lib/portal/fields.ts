@@ -12,7 +12,13 @@ export const enquiryTypes = [
   "Partnership",
   "Employment",
 ];
-export const sections = ["Company", "Introduction", "About", "Announcements"];
+export const sections = [
+  "Home",
+  "Company",
+  "Introduction",
+  "About",
+  "Announcements",
+];
 export const jobFields = {
   title: "Position title",
   category: "Job category",
