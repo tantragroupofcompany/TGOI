@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- managed local assets */
 import type { ReactNode } from "react";
 import { getDb } from "@/lib/db";
-import { backendEnabled } from "@/lib/backend-mode";
+import { readPublicBackend } from "@/lib/content/public-read";
 import { publishedArticles } from "@/data/editorial";
 export function PublicPage({
   label,
@@ -27,13 +27,14 @@ export function PublicPage({
   );
 }
 export async function Published({ section }: { section: string }) {
-  const rows = backendEnabled()
-    ? await getDb()
+  const rows =
+    (await readPublicBackend(() =>
+      getDb()
         .prepare(
           "SELECT title,body,image FROM editorial WHERE section=? AND published=1 ORDER BY updated_at DESC LIMIT 100",
         )
-        .all(section)
-    : publishedArticles(section);
+        .all(section),
+    )) ?? publishedArticles(section);
   return (
     <>
       {rows.map((r, i) => (

@@ -1,9 +1,9 @@
 import { publicMetadata } from "@/data/site-meta";
-import { backendEnabled } from "@/lib/backend-mode";
+import { contactPhoneHref } from "@/data/contact";
 import { PublicPage } from "@/components/PublicPage";
 import PortalForm from "@/components/PortalForm";
 import { Field, Identity } from "@/components/Fields";
-import { getSiteContent } from "@/lib/content/site";
+import { getPublicSite } from "@/lib/content/site";
 import { enquiryTypes } from "@/lib/portal/fields";
 export const dynamic = "force-dynamic";
 export const metadata = publicMetadata(
@@ -12,7 +12,10 @@ export const metadata = publicMetadata(
   "Contact the group for business, partnership and general enquiries.",
 );
 export default async function Contact() {
-  const c = (await getSiteContent()).contact;
+  const {
+    content: { contact: c },
+    backendAvailable,
+  } = await getPublicSite();
   return (
     <PublicPage label="06 / Contact" title="Contact the group">
       <p>Send a business or general enquiry to the corporate team.</p>
@@ -23,7 +26,7 @@ export default async function Contact() {
       )}
       {c.phone && (
         <p>
-          <a href={"tel:" + c.phone.replace(/[\s()-]/g, "")}>{c.phone}</a>
+          <a href={contactPhoneHref(c.phone)}>{c.phone}</a>
         </p>
       )}
       {c.address && (
@@ -51,7 +54,9 @@ export default async function Contact() {
             <a href={v}>{k}</a>
           </p>
         ))}
-      {backendEnabled() ? (
+      {c.notice && <p>{c.notice}</p>}
+      {c.note && <p>{c.note}</p>}
+      {backendAvailable ? (
         <>
           <h2>Send an enquiry</h2>
           <PortalForm button="Send enquiry">

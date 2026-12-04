@@ -29,12 +29,16 @@ function pgPool() {
       "verify-full"
   )
     throw Error("PostgreSQL must use verified TLS.");
-  return (pool ??= new Pool({
+  if (pool) return pool;
+  pool = new Pool({
     connectionString: process.env.DATABASE_URL,
     max: 3,
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 10000,
-  }));
+  });
+  // A disconnected idle client must not terminate the server.
+  pool.on("error", () => console.warn("An idle PostgreSQL connection closed."));
+  return pool;
 }
 function requireStorage() {
   if (!backendEnabled()) throw Error("The corporate backend is unavailable.");

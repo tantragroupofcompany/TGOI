@@ -13,9 +13,14 @@ export function backendEnabled(): boolean {
   if (/^postgres(?:ql)?:\/\//.test(url)) {
     try {
       const database = new URL(url);
-      if (!database.hostname) return false;
-      if (!process.env.VERCEL) return true;
+      if (!process.env.VERCEL) {
+        return Boolean(
+          database.hostname ||
+            database.searchParams.get("host")?.startsWith("/"),
+        );
+      }
       return (
+        Boolean(database.hostname) &&
         database.searchParams.get("sslmode") === "verify-full" &&
         process.env.STORAGE_PROVIDER === "s3" &&
         Boolean(process.env.STORAGE_BUCKET?.trim())

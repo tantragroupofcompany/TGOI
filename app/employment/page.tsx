@@ -1,5 +1,5 @@
 import { publicMetadata } from "@/data/site-meta";
-import { backendEnabled } from "@/lib/backend-mode";
+import { readPublicBackend } from "@/lib/content/public-read";
 import { PublicPage } from "@/components/PublicPage";
 import PortalForm from "@/components/PortalForm";
 import { Field, Identity } from "@/components/Fields";
@@ -12,30 +12,29 @@ export const metadata = publicMetadata(
   "Find information about careers and vacancies with the group.",
 );
 export default async function Employment() {
-  const enabled = backendEnabled();
-  const jobs = enabled
-    ? ((await getDb()
-        .prepare(
-          "SELECT * FROM jobs WHERE published=1 AND archived=0 ORDER BY created_at DESC",
-        )
-        .all()) as DbRow[])
-    : [];
+  const jobs = await readPublicBackend(() =>
+    getDb()
+      .prepare(
+        "SELECT * FROM jobs WHERE published=1 AND archived=0 ORDER BY created_at DESC",
+      )
+      .all() as Promise<DbRow[]>,
+  );
   return (
     <PublicPage label="04 / Employment" title="Careers with the group">
       <p>Explore opportunities across our business divisions.</p>
       <h2>Current openings</h2>
-      {!enabled && (
+      {jobs === null && (
         <p>
           Vacancy listings and online applications are currently unavailable.
         </p>
       )}
-      {enabled && !jobs.length && (
+      {jobs?.length === 0 && (
         <p>
           There are no open positions at present. Please check back for new
           vacancies.
         </p>
       )}
-      {jobs.map((j) => (
+      {jobs?.map((j) => (
         <article key={j.id}>
           <h3 className="text-2xl">{j.title}</h3>
           {Object.entries(jobFields)

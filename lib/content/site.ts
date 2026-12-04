@@ -1,5 +1,6 @@
 import "server-only";
-import { backendEnabled } from "@/lib/backend-mode";
+import { cache } from "react";
+import { readPublicBackend } from "@/lib/content/public-read";
 import { getDb, type DbRow } from "@/lib/db";
 import type {
   SiteContent,
@@ -210,6 +211,14 @@ export async function readFromDatabase(): Promise<SiteContent> {
   };
 }
 
+export const getPublicSite = cache(async () => {
+  const persisted = await readPublicBackend(readFromDatabase);
+  return {
+    content: persisted ?? publicContent,
+    backendAvailable: persisted !== null,
+  };
+});
+
 export async function getSiteContent(): Promise<SiteContent> {
-  return backendEnabled() ? readFromDatabase() : publicContent;
+  return (await getPublicSite()).content;
 }

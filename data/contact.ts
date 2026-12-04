@@ -22,7 +22,6 @@ export type ContactChannel = {
 export const contact = {
   title: "CONTACT US",
   subtitle: "Get in touch with TANTRA GROUP OF INDUSTRIES.",
-  // Placeholder values (preserved from Phase 1) — replace before launch.
   email: "TANTRAGROUPOFINDUSTIRES@YAHOO.COM",
   phone: "9099985145",
   address:
@@ -33,6 +32,12 @@ export const contact = {
     "Public visitors may view company contact information only. Internal or corporate contacts are never made public, and there is no public editing of this information.",
   officeHours: "",
 };
+
+export function contactPhoneHref(phone: string): string {
+  const digits = phone.replace(/[\s()-]/g, "");
+  // Keep the approved display number; the published Indian number can also be dialed abroad.
+  return `tel:${digits === contact.phone ? "+91" + digits : digits}`;
+}
 
 /** Structured contact cards for the /contact page. */
 export const channels: ContactChannel[] = [
@@ -47,7 +52,7 @@ export const channels: ContactChannel[] = [
     id: "phone",
     label: "Phone",
     value: contact.phone,
-    href: `tel:${contact.phone.replace(/\s+/g, "")}`,
+    href: contactPhoneHref(contact.phone),
     note: "Office hours",
   },
   {
