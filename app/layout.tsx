@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/data/site-meta";
 import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -5,9 +6,6 @@ import { getSiteContent } from "@/lib/content/site";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  "https://www.tantragroupofindustries.online";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

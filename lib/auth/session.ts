@@ -1,4 +1,5 @@
 import "server-only";
+import { backendEnabled } from "@/lib/backend-mode";
 import { getDb } from "@/lib/db";
 import { isCorporateRole } from "@/lib/auth/permissions";
 import { createHash, randomBytes } from "node:crypto";
@@ -94,6 +95,7 @@ export async function createSession(input: {
  * expiry on active use.
  */
 export async function getSession(): Promise<CorporateSession | null> {
+  if (!backendEnabled()) return null;
   const cookieStore = await cookies();
   const token = cookieStore.get(CORPORATE_SESSION_COOKIE)?.value;
   if (!token) return null;

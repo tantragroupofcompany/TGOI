@@ -1,3 +1,4 @@
+import { backendEnabled } from "@/lib/backend-mode";
 import { getDb } from "@/lib/db";
 import { objectStorage, readObject } from "@/lib/storage/objects";
 export async function GET(
@@ -5,7 +6,11 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> },
 ) {
   const { name } = await params;
-  if (!/^[\w-]+\.(webp|png|jpe?g|gif)$/.test(name) || !objectStorage())
+  if (
+    !backendEnabled() ||
+    !/^[\w-]+\.(webp|png|jpe?g|gif)$/.test(name) ||
+    !objectStorage()
+  )
     return new Response(null, { status: 404 });
   const key = "images/" + name,
     record = await getDb()

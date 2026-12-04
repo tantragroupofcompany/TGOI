@@ -1,13 +1,13 @@
+import { publicMetadata } from "@/data/site-meta";
 /* eslint-disable @next/next/no-img-element -- managed local assets */
 import { PublicPage, Published } from "@/components/PublicPage";
 import { getSiteContent } from "@/lib/content/site";
 export const dynamic = "force-dynamic";
-export const metadata = {
-  title: "Company",
-  description:
-    "Group profile, business divisions and published company announcements.",
-  alternates: { canonical: "/company" },
-};
+export const metadata = publicMetadata(
+  "/company",
+  "Company",
+  "Group profile, business divisions and published company announcements.",
+);
 export default async function Company() {
   const c = await getSiteContent();
   return (

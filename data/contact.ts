@@ -27,7 +27,7 @@ export const contact = {
   phone: "9099985145",
   address:
     "147, NAVA PARA BAPASITARAM MADHULI PSE, BODIYA, GUJARAT, INDIA - 382245",
-  website: "https://tantragroupofindustries.online",
+  website: "https://www.tantragroupofindustries.online",
   note: "",
   notice:
     "Public visitors may view company contact information only. Internal or corporate contacts are never made public, and there is no public editing of this information.",

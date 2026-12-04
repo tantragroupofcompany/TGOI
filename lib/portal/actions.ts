@@ -1,4 +1,5 @@
 "use server";
+import { backendEnabled } from "@/lib/backend-mode";
 import { objectStorage, putObject, deleteObject } from "@/lib/storage/objects";
 import { randomUUID, createHash } from "node:crypto";
 import { headers } from "next/headers";
@@ -32,6 +33,8 @@ function error(e: unknown) {
   };
 }
 export async function submitPublic(_prev: unknown, f: FormData) {
+  if (!backendEnabled())
+    return { ok: false, message: "Online submissions are unavailable." };
   try {
     const job = f.get("kind") === "application";
     const db = getDb(),
@@ -162,6 +165,8 @@ export async function submitPublic(_prev: unknown, f: FormData) {
   }
 }
 export async function manage(_prev: unknown, f: FormData) {
+  if (!backendEnabled())
+    return { ok: false, message: "Corporate editing is unavailable." };
   try {
     const mode = choice(field(f, "mode"), modes) as Mode;
     const guard = await requirePermission(

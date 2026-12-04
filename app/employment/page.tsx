@@ -1,29 +1,35 @@
+import { publicMetadata } from "@/data/site-meta";
+import { backendEnabled } from "@/lib/backend-mode";
 import { PublicPage } from "@/components/PublicPage";
 import PortalForm from "@/components/PortalForm";
 import { Field, Identity } from "@/components/Fields";
 import { getDb, type DbRow } from "@/lib/db";
 import { jobFields } from "@/lib/portal/fields";
 export const dynamic = "force-dynamic";
-export const metadata = {
-  title: "Employment",
-  description:
-    "Explore current vacancies and apply for positions with the group.",
-  alternates: { canonical: "/employment" },
-};
+export const metadata = publicMetadata(
+  "/employment",
+  "Employment",
+  "Find information about careers and vacancies with the group.",
+);
 export default async function Employment() {
-  const jobs = (await getDb()
-    .prepare(
-      "SELECT * FROM jobs WHERE published=1 AND archived=0 ORDER BY created_at DESC",
-    )
-    .all()) as DbRow[];
+  const enabled = backendEnabled();
+  const jobs = enabled
+    ? ((await getDb()
+        .prepare(
+          "SELECT * FROM jobs WHERE published=1 AND archived=0 ORDER BY created_at DESC",
+        )
+        .all()) as DbRow[])
+    : [];
   return (
     <PublicPage label="04 / Employment" title="Careers with the group">
-      <p>
-        Explore opportunities across our business divisions and apply directly
-        for an open position.
-      </p>
+      <p>Explore opportunities across our business divisions.</p>
       <h2>Current openings</h2>
-      {!jobs.length && (
+      {!enabled && (
+        <p>
+          Vacancy listings and online applications are currently unavailable.
+        </p>
+      )}
+      {enabled && !jobs.length && (
         <p>
           There are no open positions at present. Please check back for new
           vacancies.

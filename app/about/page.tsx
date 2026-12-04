@@ -1,13 +1,14 @@
+import { publicMetadata } from "@/data/site-meta";
 import { PublicPage, Published } from "@/components/PublicPage";
 import { getSiteContent } from "@/lib/content/site";
 import Directory from "@/components/Directory";
 import LeadershipProfile from "@/components/LeadershipProfile";
 export const dynamic = "force-dynamic";
-export const metadata = {
-  title: "About",
-  description: "Group identity, business structure and corporate leadership.",
-  alternates: { canonical: "/about" },
-};
+export const metadata = publicMetadata(
+  "/about",
+  "About",
+  "Group identity, business structure and corporate leadership.",
+);
 export default async function About() {
   const c = await getSiteContent();
   return (

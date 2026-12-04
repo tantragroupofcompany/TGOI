@@ -7,7 +7,12 @@
  * public website is byte-for-byte consistent whether it reads from static data
  * or from the seeded database.
  */
-import { company, vision, mission, leadership as previewLeadership } from "@/lib/data";
+import {
+  company,
+  vision,
+  mission,
+  leadership as previewLeadership,
+} from "@/lib/data";
 import {
   companies as staticCompanies,
   futureVentures as staticFutureVentures,
@@ -15,7 +20,11 @@ import {
 } from "@/data/companies";
 import { contact as staticContact } from "@/data/contact";
 import { leadershipProfiles as staticProfiles } from "@/data/leadership";
-import type { PublicCompany, PublicLeaderPreview, SiteContent } from "@/lib/content/types";
+import type {
+  PublicCompany,
+  PublicLeaderPreview,
+  SiteContent,
+} from "@/lib/content/types";
 
 const shortRole = (role: string): string => {
   if (role.startsWith("CEO")) return "CEO & MD";
@@ -36,13 +45,14 @@ const toPublicCompany = (c: Company): PublicCompany => ({
   featured: c.featured,
 });
 
-const leadershipPreviews: PublicLeaderPreview[] = previewLeadership.map((l, index) => ({
-  id: l.id,
-  role: l.role,
-  name: l.name,
-  introduction: l.introduction,
-  ...(index >= 0 ? {} : {}),
-}));
+const leadershipPreviews: PublicLeaderPreview[] = staticProfiles.map(
+  (profile) => ({
+    id: profile.id,
+    role: shortRole(profile.role),
+    name: profile.name,
+    introduction: "",
+  }),
+);
 
 export const fallbackContent: SiteContent = {
   branding: {
@@ -69,7 +79,11 @@ export const fallbackContent: SiteContent = {
   mission: {
     title: mission.title,
     subtitle: mission.subtitle,
-    points: mission.points.map((p) => ({ id: p.id, title: p.title, text: p.text })),
+    points: mission.points.map((p) => ({
+      id: p.id,
+      title: p.title,
+      text: p.text,
+    })),
   },
   leaderProfiles: staticProfiles.map((p) => ({
     id: p.id,
@@ -86,7 +100,9 @@ export const fallbackContent: SiteContent = {
   // Preview cards use the home-page leadership entries (with short intros).
   leaderPreviews: leadershipPreviews,
   companies: staticCompanies.map(toPublicCompany),
-  featuredCompanies: staticCompanies.filter((c) => c.featured).map(toPublicCompany),
+  featuredCompanies: staticCompanies
+    .filter((c) => c.featured)
+    .map(toPublicCompany),
   futureVentures: staticFutureVentures.map((v) => ({ ...v })),
   contact: {
     email: staticContact.email,
@@ -108,6 +124,27 @@ export const fallbackContent: SiteContent = {
   })),
 };
 
+// Names already published by the version-2 SQLite seed. Do not invent links
+// or business details for divisions without approved public material.
+export const publicContent: SiteContent = {
+  ...fallbackContent,
+  companies: [
+    ...fallbackContent.companies,
+    ...["APPTANTRA", "PROJECTTANTRA", "Future Business Ventures"].map(
+      (name): PublicCompany => ({
+        id: name.toLowerCase().replaceAll(" ", "-"),
+        name,
+        logo: "",
+        description: "More information coming soon.",
+        category: "Business division",
+        website: "",
+        status: "COMING_SOON",
+        featured: false,
+      }),
+    ),
+  ],
+};
+
 /** Convenience roles for seeding the database from the fallback snapshot. */
 export const fallbackLeadershipSeed = staticProfiles.map((p, index) => ({
   id: p.id,
@@ -116,11 +153,13 @@ export const fallbackLeadershipSeed = staticProfiles.map((p, index) => ({
     | "CHAIRMAN"
     | "CEO"
     | "MD",
-  roleLabel: p.role === "CEO & MANAGING DIRECTOR" ? "CEO & MANAGING DIRECTOR" : p.role,
+  roleLabel:
+    p.role === "CEO & MANAGING DIRECTOR" ? "CEO & MANAGING DIRECTOR" : p.role,
   fullName: p.name,
   photo: p.photo,
   photoAlt: p.photoAlt,
-  shortIntro: previewLeadership[index]?.introduction ?? p.biography.slice(0, 140),
+  shortIntro:
+    previewLeadership[index]?.introduction ?? p.biography.slice(0, 140),
   biography: p.biography,
   insightHeading: p.insightHeading,
   insightStatement: p.insightStatement,

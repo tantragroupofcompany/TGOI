@@ -1,4 +1,5 @@
 import "server-only";
+import { backendEnabled } from "@/lib/backend-mode";
 import { getDb, type DbRow } from "@/lib/db";
 import type {
   SiteContent,
@@ -8,7 +9,11 @@ import type {
   PublicContact,
   PublicWebsiteLink,
 } from "@/lib/content/types";
-import { fallbackContent, shortRoleLabel } from "@/data/fallback-data";
+import {
+  fallbackContent,
+  shortRoleLabel,
+  publicContent,
+} from "@/data/fallback-data";
 
 /**
  * Public site-content reader (Phase 4).
@@ -206,5 +211,5 @@ export async function readFromDatabase(): Promise<SiteContent> {
 }
 
 export async function getSiteContent(): Promise<SiteContent> {
-  return await readFromDatabase();
+  return backendEnabled() ? readFromDatabase() : publicContent;
 }

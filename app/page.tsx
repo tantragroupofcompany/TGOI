@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { publicMetadata, SITE_URL, SOCIAL_IMAGE } from "@/data/site-meta";
 import { Published } from "@/components/PublicPage";
 import Hero from "@/components/Hero";
 import About from "@/components/About";
@@ -11,19 +11,11 @@ import { getSiteContent } from "@/lib/content/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-  title: "TANTRA GROUP OF INDUSTRIES (TGOI) | Official Corporate Website",
-  description:
-    "Official parent company portal of Tantra Group of Industries (TGOI) — building, nurturing, and scaling businesses across commerce, technology, and services.",
-  openGraph: {
-    title: "TANTRA GROUP OF INDUSTRIES (TGOI)",
-    description:
-      "Building Businesses. Creating Opportunities. Shaping The Future.",
-    images: ["/logo/official.webp"],
-    type: "website",
-  },
-};
+export const metadata = publicMetadata(
+  "/",
+  "TANTRA GROUP OF INDUSTRIES (TGOI) | Official Corporate Website",
+  "Official parent company portal of Tantra Group of Industries (TGOI) — building, nurturing, and scaling businesses across commerce, technology, and services.",
+);
 
 export default async function HomePage() {
   const content = await getSiteContent();
@@ -38,8 +30,8 @@ export default async function HomePage() {
             "@type": "Organization",
             name: content.branding.companyName,
             alternateName: "TGOI",
-            url: "https://www.tantragroupofindustries.online",
-            logo: "https://www.tantragroupofindustries.online/logo/official.webp",
+            url: SITE_URL,
+            logo: new URL(SOCIAL_IMAGE, SITE_URL).href,
             email: content.contact.email,
             telephone: content.contact.phone,
             address: content.contact.address,

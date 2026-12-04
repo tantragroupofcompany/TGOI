@@ -1,4 +1,5 @@
 import "server-only";
+import { backendEnabled } from "@/lib/backend-mode";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Pool, type PoolClient } from "pg";
 import type { SQLInputValue } from "node:sqlite";
@@ -36,8 +37,7 @@ function pgPool() {
   }));
 }
 function requireStorage() {
-  if (process.env.VERCEL && !postgres())
-    throw Error("Production database is not configured.");
+  if (!backendEnabled()) throw Error("The corporate backend is unavailable.");
 }
 async function query(
   sql: string,

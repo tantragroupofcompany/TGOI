@@ -20,6 +20,7 @@ const credentials = {
 };
 const env = {
   ...process.env,
+  TGOI_BACKEND_ENABLED: "1",
   DATABASE_URL: path,
   CORPORATE_ACCESS_CODE: credentials.accessCode,
 };

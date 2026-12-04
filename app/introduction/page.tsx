@@ -1,11 +1,12 @@
+import { publicMetadata } from "@/data/site-meta";
 import { PublicPage, Published } from "@/components/PublicPage";
 import { getSiteContent } from "@/lib/content/site";
 export const dynamic = "force-dynamic";
-export const metadata = {
-  title: "Introduction",
-  description: "Our purpose, vision, mission and business philosophy.",
-  alternates: { canonical: "/introduction" },
-};
+export const metadata = publicMetadata(
+  "/introduction",
+  "Introduction",
+  "Our purpose, vision, mission and business philosophy.",
+);
 export default async function Introduction() {
   const c = await getSiteContent();
   return (

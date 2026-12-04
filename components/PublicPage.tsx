@@ -1,6 +1,8 @@
 /* eslint-disable @next/next/no-img-element -- managed local assets */
 import type { ReactNode } from "react";
-import { getDb, type DbRow } from "@/lib/db";
+import { getDb } from "@/lib/db";
+import { backendEnabled } from "@/lib/backend-mode";
+import { publishedArticles } from "@/data/editorial";
 export function PublicPage({
   label,
   title,
@@ -25,16 +27,18 @@ export function PublicPage({
   );
 }
 export async function Published({ section }: { section: string }) {
-  const rows = (await getDb()
-    .prepare(
-      "SELECT title,body,image FROM editorial WHERE section=? AND published=1 ORDER BY updated_at DESC LIMIT 100",
-    )
-    .all(section)) as DbRow[];
+  const rows = backendEnabled()
+    ? await getDb()
+        .prepare(
+          "SELECT title,body,image FROM editorial WHERE section=? AND published=1 ORDER BY updated_at DESC LIMIT 100",
+        )
+        .all(section)
+    : publishedArticles(section);
   return (
     <>
       {rows.map((r, i) => (
         <article key={i}>
-          <h2>{r.title}</h2>
+          <h2>{String(r.title)}</h2>
           {!!r.image && (
             <img src={String(r.image)} alt="" className="max-h-96" />
           )}
