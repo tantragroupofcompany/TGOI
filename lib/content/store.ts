@@ -1,3 +1,4 @@
+import { officialValue } from "@/data/official";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { getDb, type DbRow } from "@/lib/db";
@@ -43,7 +44,7 @@ function mapLeadershipRow(row: DbRow): LeadershipRecord {
     id: String(row.id),
     roleKey: String(row.role_key) as LeadershipRecord["roleKey"],
     roleLabel: String(row.role_label ?? ""),
-    fullName: String(row.full_name ?? ""),
+    fullName: officialValue(String(row.full_name ?? "")),
     photo: row.photo ? String(row.photo) : null,
     photoAlt: String(row.photo_alt ?? ""),
     shortIntro: String(row.short_intro ?? ""),

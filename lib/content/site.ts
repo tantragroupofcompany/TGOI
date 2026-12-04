@@ -1,3 +1,4 @@
+import { officialValue } from "@/data/official";
 import "server-only";
 import { cache } from "react";
 import { getDb, type DbRow } from "@/lib/db";
@@ -46,14 +47,14 @@ export async function readFromDatabase(): Promise<SiteContent> {
 
   const leadershipRows = (await handle
     .prepare(
-      "SELECT * FROM leadership_members WHERE is_active = 1 ORDER BY display_order ASC, full_name ASC",
+      "SELECT * FROM leadership_members WHERE is_active = 1 AND id IN ('founder','ceo-md','chairman') ORDER BY display_order ASC, full_name ASC",
     )
     .all()) as DbRow[];
 
   const leaderProfiles: PublicLeaderProfile[] = leadershipRows.map((row) => ({
     id: String(row.id),
     role: String(row.role_label ?? ""),
-    name: String(row.full_name ?? ""),
+    name: officialValue(String(row.full_name ?? "")),
     photo: row.photo ? String(row.photo) : null,
     photoAlt: String(row.photo_alt ?? ""),
     biography: String(row.biography ?? ""),
@@ -66,7 +67,7 @@ export async function readFromDatabase(): Promise<SiteContent> {
   const leaderPreviews: PublicLeaderPreview[] = leadershipRows.map((row) => ({
     id: String(row.id),
     role: shortRoleFromKey(String(row.role_key ?? "")),
-    name: String(row.full_name ?? ""),
+    name: officialValue(String(row.full_name ?? "")),
     introduction: String(row.short_intro ?? ""),
   }));
 
@@ -105,10 +106,16 @@ export async function readFromDatabase(): Promise<SiteContent> {
     .get()) as DbRow | undefined;
 
   const contact: PublicContact = {
-    email: String(contactRow?.email ?? fallbackContent.contact.email),
-    phone: String(contactRow?.phone ?? fallbackContent.contact.phone),
+    email: officialValue(
+      String(contactRow?.email ?? fallbackContent.contact.email),
+    ),
+    phone: officialValue(
+      String(contactRow?.phone ?? fallbackContent.contact.phone),
+    ),
     address: String(contactRow?.address ?? fallbackContent.contact.address),
-    website: String(contactRow?.website ?? fallbackContent.contact.website),
+    website: officialValue(
+      String(contactRow?.website ?? fallbackContent.contact.website),
+    ),
     officeHours: String(
       contactRow?.office_hours ?? fallbackContent.contact.officeHours,
     ),
@@ -132,9 +139,7 @@ export async function readFromDatabase(): Promise<SiteContent> {
     )
     .all()) as DbRow[];
 
-  const companyNameById = new Map(
-    companies.map((r) => [r.id, r.name]),
-  );
+  const companyNameById = new Map(companies.map((r) => [r.id, r.name]));
   const websiteLinks: PublicWebsiteLink[] = linkRows
     .filter((r) => !r.company_id || companyNameById.has(String(r.company_id)))
     .map((row) => {
@@ -196,4 +201,18 @@ export async function readFromDatabase(): Promise<SiteContent> {
   };
 }
 
-export const getSiteContent = cache(readFromDatabase);
+export const getSiteContent = cache(async () => {
+  try {
+    return await readFromDatabase();
+  } catch {
+    // Serve approved static company details, never stale CMS records or drafts.
+    return {
+      ...fallbackContent,
+      companies: [],
+      featuredCompanies: [],
+      websiteLinks: [],
+      leaderProfiles: [],
+      leaderPreviews: [],
+    };
+  }
+});

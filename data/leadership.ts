@@ -36,7 +36,7 @@ export type LeaderProfile = {
 export const founder: LeaderProfile = {
   id: "founder",
   role: "FOUNDER",
-  name: "NILESH J JADAV",
+  name: "NILESH JADAV",
   photo: null,
   photoAlt:
     "Professional photo of the Founder of Tantra Group of Industries (placeholder)",
@@ -50,7 +50,7 @@ export const founder: LeaderProfile = {
 export const chairman: LeaderProfile = {
   id: "chairman",
   role: "CHAIRMAN",
-  name: "NAYNA J JADAV",
+  name: "NAYNA JADAV",
   photo: null,
   photoAlt:
     "Professional photo of the Chairman of Tantra Group of Industries (placeholder)",
@@ -64,7 +64,7 @@ export const chairman: LeaderProfile = {
 export const ceoMd: LeaderProfile = {
   id: "ceo-md",
   role: "CEO & MD",
-  name: "JAYESH J JADAV",
+  name: "JAYESH JADAV",
   photo: null,
   photoAlt:
     "Professional photo of the CEO & Managing Director of Tantra Group of Industries (placeholder)",

@@ -106,20 +106,20 @@ export const leadership: Leader[] = [
   {
     id: "founder",
     role: "FOUNDER",
-    name: "NILESH J JADAV",
+    name: "NILESH JADAV",
     introduction:
       "Guides the group with vision, values, and long-term strategy.",
   },
   {
     id: "chairman",
     role: "CHAIRMAN",
-    name: "NAYNA J JADAV",
+    name: "NAYNA JADAV",
     introduction: "Leads governance, partnerships, and corporate direction.",
   },
   {
     id: "ceo-md",
     role: "CEO & MD",
-    name: "JAYESH J JADAV",
+    name: "JAYESH JADAV",
     introduction: "Drives day-to-day group operations and venture growth.",
   },
 ];

@@ -1,4 +1,5 @@
 "use server";
+import { executiveAccount } from "@/lib/auth/executives";
 import { requirePermission } from "@/lib/auth/guards";
 import type { CorporateModule } from "@/lib/auth/permissions";
 import { getDb } from "@/lib/db";
@@ -92,6 +93,25 @@ export async function updateControl(f: FormData) {
   const user = await actor("SETTINGS"),
     db = await getDb(),
     role = field(f, "role");
+  if (f.get("intent") === "reset") {
+    if (!["FOUNDER", "CHAIRMAN", "CEO"].includes(role))
+      throw new Error("Invalid executive");
+    const id = field(f, "id");
+    const target = await db
+      .prepare(
+        "SELECT username FROM corporate_users WHERE id=? AND role=? AND is_active=1",
+      )
+      .get(id, role);
+    if (!target || !executiveAccount(target.username, role))
+      throw new Error("Invalid executive");
+    await db
+      .prepare(
+        "INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+      )
+      .run("resetApproval:" + id, String(Date.now() + 15 * 60 * 1000));
+    await saved(user, "reset approved:" + role);
+    return;
+  }
   if (!["CHAIRMAN", "CEO", "MD"].includes(role))
     throw new Error("Protected role");
   if (f.get("intent") === "access") {

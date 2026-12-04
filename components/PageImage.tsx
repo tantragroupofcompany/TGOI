@@ -1,9 +1,13 @@
 import Image from "next/image";
 import { getDb } from "@/lib/db";
 export default async function PageImage({ page }: { page: string }) {
-  const row = await (await getDb())
-    .prepare("SELECT published FROM pages WHERE slug=?")
-    .get(page + ":image");
+  const row = await getDb()
+    .then((db) =>
+      db
+        .prepare("SELECT published FROM pages WHERE slug=?")
+        .get(page + ":image"),
+    )
+    .catch(() => null);
   if (!row?.published) return null;
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">

@@ -22,12 +22,14 @@ const probe = createServer();
 await new Promise((r) => probe.listen(0, "127.0.0.1", r));
 const port = probe.address().port;
 await new Promise((r) => probe.close(r));
-const base = "http://localhost:" + port,
-  server = spawn(
+const base = "http://localhost:" + port;
+const start = () =>
+  spawn(
     process.execPath,
     ["node_modules/next/dist/bin/next", "start", "-p", String(port)],
     { env, stdio: "ignore" },
   );
+let server = start();
 const db = createClient({ url: env.DATABASE_URL });
 async function req(path, status, opts = {}) {
   const res = await fetch(base + path, { redirect: "manual", ...opts });
@@ -63,6 +65,14 @@ try {
     "/robots.txt",
   ])
     await req(path, 200);
+  const leadership = await (await req("/leadership", 200)).text();
+  for (const name of ["NILESH JADAV", "NAYNA JADAV", "JAYESH JADAV"])
+    assert.ok(leadership.includes(name));
+  const contact = await (await req("/contact", 200)).text();
+  assert.ok(
+    contact.includes('href="tel:+919099948941"') &&
+      contact.includes('href="mailto:tantragroupofindustries@yahoo.com"'),
+  );
   await req("/companies", 308);
   for (const path of ["", "/leadership", "/companies"])
     await req("/corporate/dashboard" + path, 307);
@@ -77,7 +87,7 @@ try {
     await req("/api/corporate/" + path, 401);
   assert.match(
     await (await req("/contact", 200)).text(),
-    /TANTRAGROUPOFINDUSTIRES@YAHOO.COM/,
+    /tantragroupofindustries@yahoo.com/,
   );
   await req(
     "/api/corporate/login",
@@ -260,7 +270,31 @@ try {
   );
   await req("/api/intake", 201, submit());
   const id = (await db.execute("SELECT id FROM applications")).rows[0].id;
+  const stopped = new Promise((r) => server.once("exit", r));
+  server.kill();
+  await stopped;
+  server = start();
+  for (let i = 0; i < 80; i++) {
+    try {
+      if ((await fetch(base + "/robots.txt")).ok) break;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 250));
+  }
   const cookie = cookies.FOUNDER;
+  for (const [area, expected] of [
+    ["enquiries", "Test enquiry"],
+    ["applications", "Test Person"],
+  ]) {
+    assert.ok(
+      (
+        await (
+          await req("/corporate/dashboard/operations/" + area, 200, {
+            headers: { cookie },
+          })
+        ).text()
+      ).includes(expected),
+    );
+  }
   for (const path of [
     "jobs",
     "applications",
@@ -284,6 +318,17 @@ try {
     "Shortlisted",
   );
   const temporary = secret();
+  const chair = (
+    await db.execute("SELECT id FROM corporate_users WHERE role='CHAIRMAN'")
+  ).rows[0].id;
+  assert.throws(() =>
+    execFileSync(
+      process.execPath,
+      ["scripts/corporate-account.mjs", "reset", "CHAIRMAN"],
+      { env: { ...env, TEMPORARY_PASSWORD: temporary }, stdio: "ignore" },
+    ),
+  );
+  await action("users", { id: chair, role: "CHAIRMAN", intent: "reset" });
   execFileSync(
     process.execPath,
     ["scripts/corporate-account.mjs", "reset", "CHAIRMAN"],

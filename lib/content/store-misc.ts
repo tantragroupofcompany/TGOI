@@ -1,3 +1,4 @@
+import { officialValue } from "@/data/official";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { getDb, type DbRow } from "@/lib/db";
@@ -176,8 +177,8 @@ export async function deleteWebsiteLink(
 
 function mapContactRow(row: DbRow): ContactRecord {
   return {
-    email: String(row.email ?? ""),
-    phone: String(row.phone ?? ""),
+    email: officialValue(String(row.email ?? "")),
+    phone: officialValue(String(row.phone ?? "")),
     address: String(row.address ?? ""),
     website: String(row.website ?? ""),
     officeHours: String(row.office_hours ?? ""),

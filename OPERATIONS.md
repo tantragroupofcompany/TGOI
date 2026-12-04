@@ -14,7 +14,13 @@ The application supports managed libSQL without changing the legacy SQLite data 
 
 Set DATABASE_URL to the managed libSQL endpoint and DATABASE_AUTH_TOKEN to the scoped server token. Use a private Vercel Blob store and set BLOB_READ_WRITE_TOKEN. Only the images/ prefix can be read through the public image route. Resumes are size-limited PDFs in the managed database and are returned only as attachments after an employment permission check. Configure CORPORATE_ACCESS_CODE privately with a random gate code. Set NEXT_PUBLIC_SITE_URL to https://tantragroupofindustries.online. Do not prefix credentials with NEXT_PUBLIC_. Agree retention, deletion and backup policies with the owner before accepting applicant data.
 
-After initializing the intended database, use a trusted operator shell and a secret manager to supply DATABASE_URL, DATABASE_AUTH_TOKEN and TEMPORARY_PASSWORD. Run `node scripts/corporate-account.mjs bootstrap ROLE` for FOUNDER, CEO (CEO & MD) and CHAIRMAN, supplying the corresponding temporary password separately. Existing matching accounts are never overwritten by bootstrap. Do not paste passwords into terminal commands, logs or Git. Require the account holder to complete rotation. For recovery confirm the officer's identity out of band, then use the same trusted process with `reset ROLE` and a new temporary secret. Reset revokes all existing sessions. Clear temporary environment variables immediately. There is no public registration. Legacy MD roles remain readable for compatibility; provisioning creates only the three requested accounts.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:7c1555b7164fba7fcbafe22b86f7e7a1035d57fe9f2b31b7ad0f6a1dda2eb352 -->
+
+After initializing the intended database, use a trusted operator shell and a secret manager to supply DATABASE_URL, DATABASE_AUTH_TOKEN and TEMPORARY_PASSWORD. Run `node scripts/corporate-account.mjs bootstrap ROLE` for FOUNDER, CEO (CEO & MD) and CHAIRMAN, supplying the corresponding temporary password separately. Existing matching accounts are never overwritten by bootstrap. Do not paste passwords into terminal commands, logs or Git. Require the account holder to complete rotation. For recovery confirm the officer's identity out of band, have the signed-in Founder authorize the target account under Corporate users, then within 15 minutes use the same trusted process with `reset ROLE` and a new temporary secret. Reset revokes all existing sessions. Clear temporary environment variables immediately. There is no public registration. Legacy records are preserved. Only the three configured username/role pairs can sign in. Reset approval is single-use.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Deploy and verify
 

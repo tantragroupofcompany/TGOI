@@ -13,8 +13,13 @@ export async function POST(req: Request) {
   if (Number(req.headers.get("content-length")) > 1200000)
     return fail("Form exceeds 1 MB.", 413);
   const ip = req.headers.get("x-vercel-forwarded-for") || "local";
-  if (!(await consumeAttempt("intake:" + ip, 8)))
-    return fail("Please try again later.", 429);
+  const allowed = await consumeAttempt("intake:" + ip, 8).catch(() => null);
+  if (allowed === null)
+    return fail(
+      "Submissions are temporarily unavailable. Please try again later.",
+      503,
+    );
+  if (!allowed) return fail("Please try again later.", 429);
   const reader = req.body?.getReader();
   if (!reader) return fail("Missing form.");
   const chunks: Uint8Array<ArrayBuffer>[] = [];

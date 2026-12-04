@@ -30,7 +30,10 @@ export default function LeadershipProfile({
           {/* Photo / placeholder */}
           <Reveal className={reverse ? "lg:order-2" : ""}>
             <div className="relative overflow-hidden rounded-2xl bg-night-900 shadow-xl">
-              <div aria-hidden="true" className="absolute inset-0 bg-glow-gold" />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-glow-gold"
+              />
               <div className="relative flex aspect-[4/3] items-center justify-center">
                 {profile.photo ? (
                   <Image
@@ -77,6 +80,11 @@ export default function LeadershipProfile({
             </h2>
 
             <p className="mt-5 leading-relaxed text-slate-600">
+              {profile.role === "CEO & MD" && (
+                <strong className="block">
+                  Chief Executive Officer &amp; Managing Director
+                </strong>
+              )}
               {profile.biography}
             </p>
 

@@ -1,3 +1,4 @@
+import { telephoneHref } from "@/data/official";
 import PageMessage from "@/components/PageMessage";
 import IntakeForm from "@/components/IntakeForm";
 import type { Metadata } from "next";
@@ -102,9 +103,7 @@ export default async function ContactPage() {
       id: "phone",
       label: "Phone",
       value: contact.phone,
-      href: contact.phone
-        ? `tel:${contact.phone.replace(/\s+/g, "")}`
-        : undefined,
+      href: contact.phone ? telephoneHref(contact.phone) : undefined,
       note: "Office hours",
     },
     {

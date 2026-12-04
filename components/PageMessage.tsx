@@ -9,9 +9,13 @@ export default async function PageMessage({
   section?: string;
   children?: React.ReactNode;
 }) {
-  const row = await (await getDb())
-    .prepare("SELECT published FROM pages WHERE slug=?")
-    .get(section ? slug + ":" + section : slug);
+  const row = await getDb()
+    .then((db) =>
+      db
+        .prepare("SELECT published FROM pages WHERE slug=?")
+        .get(section ? slug + ":" + section : slug),
+    )
+    .catch(() => null);
   if (!row?.published && slug !== "announcements") return children ?? null;
   return (
     <section className="portal-panel">

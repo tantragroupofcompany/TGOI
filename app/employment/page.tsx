@@ -10,7 +10,7 @@ export const metadata = {
   alternates: { canonical: "/employment" },
 };
 export default async function Employment() {
-  const openings = await jobs();
+  const openings = await jobs().catch(() => null);
   return (
     <>
       <PageHeader
@@ -20,13 +20,18 @@ export default async function Employment() {
       />
       <section className="portal-panel">
         <h2>Current openings</h2>
-        {!openings.length && (
+        {openings === null && (
+          <p>
+            Openings are temporarily unavailable. Please check back shortly.
+          </p>
+        )}
+        {openings?.length === 0 && (
           <p>
             There are no published vacancies at present. Please check back for
             new roles.
           </p>
         )}
-        {openings.map((job) => (
+        {openings?.map((job) => (
           <article key={job.id}>
             <h3>{job.title}</h3>
             <p>

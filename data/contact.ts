@@ -1,3 +1,4 @@
+import { telephoneHref } from "@/data/official";
 /**
  * TGOI — Contact public data (Phase 2).
  *
@@ -23,8 +24,8 @@ export const contact = {
   title: "CONTACT US",
   subtitle: "Get in touch with TANTRA GROUP OF INDUSTRIES.",
   // Placeholder values (preserved from Phase 1) — replace before launch.
-  email: "TANTRAGROUPOFINDUSTIRES@YAHOO.COM",
-  phone: "9099985145",
+  email: "tantragroupofindustries@yahoo.com",
+  phone: "9099948941",
   address:
     "147, NAVA PARA BAPASITARAM MADHULI PSE, BODIYA, GUJARAT, INDIA - 382245",
   website: "https://tantragroupofindustries.online",
@@ -47,7 +48,7 @@ export const channels: ContactChannel[] = [
     id: "phone",
     label: "Phone",
     value: contact.phone,
-    href: `tel:${contact.phone.replace(/\s+/g, "")}`,
+    href: telephoneHref(contact.phone),
     note: "Office hours",
   },
   {

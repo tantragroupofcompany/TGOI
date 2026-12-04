@@ -1,3 +1,5 @@
+import { executiveAccount } from "./executives";
+import { officialValue } from "@/data/official";
 import "server-only";
 import type { CorporateRole } from "@/lib/auth/permissions";
 import { getDb, type DbRow } from "@/lib/db";
@@ -49,11 +51,11 @@ export async function getUserForLogin(
       )
       .get(normalized, normalized)) as DbRow | undefined;
 
-    if (!row) return null;
+    if (!row || !executiveAccount(row.username, row.role)) return null;
 
     return {
       id: String(row.id),
-      name: String(row.name ?? ""),
+      name: officialValue(String(row.name ?? "")),
       email: String(row.email ?? ""),
       username: String(row.username ?? ""),
       passwordHash: String(row.password_hash ?? ""),

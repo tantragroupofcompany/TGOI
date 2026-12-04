@@ -1,3 +1,4 @@
+import { officialValue } from "@/data/official";
 import Link from "next/link";
 import MediaLibrary from "@/components/MediaLibrary";
 import { notFound } from "next/navigation";
@@ -196,8 +197,15 @@ export default async function Operations({
         {users.map((u) => (
           <article key={String(u.id)}>
             <h3>
-              {String(u.name)} · {String(u.role)}
+              {officialValue(String(u.name))} · {String(u.role)}
             </h3>
+            <form action={updateControl} className="portal-form">
+              <input type="hidden" name="role" value={String(u.role)} />
+              <input type="hidden" name="id" value={String(u.id)} />
+              <button name="intent" value="reset">
+                Authorize operator password reset for 15 minutes
+              </button>
+            </form>
             {u.role !== "FOUNDER" && (
               <form action={updateControl} className="portal-form">
                 <input type="hidden" name="role" value={String(u.role)} />

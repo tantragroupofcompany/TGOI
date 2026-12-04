@@ -3,9 +3,9 @@ import { createClient } from "@libsql/client";
 import bcrypt from "bcryptjs";
 import { randomUUID } from "node:crypto";
 const accounts = {
-  FOUNDER: ["founder_2026", "NILESH J JADAV"],
-  CEO: ["ceo_2026", "JAYESH J JADAV"],
-  CHAIRMAN: ["chairman_2026", "NAYNA J JADAV"],
+  FOUNDER: ["founder_2026", "NILESH JADAV"],
+  CEO: ["ceo_2026", "JAYESH JADAV"],
+  CHAIRMAN: ["chairman_2026", "NAYNA JADAV"],
 };
 const mode = process.argv[2],
   role = process.argv[3],
@@ -39,6 +39,14 @@ try {
     throw Error("Account state does not match requested operation.");
   const id = match?.id || randomUUID(),
     now = Date.now();
+  if (mode === "reset") {
+    const approval = await tx.execute({
+      sql: "DELETE FROM settings WHERE key=? AND CAST(value AS INTEGER)>?",
+      args: ["resetApproval:" + id, now],
+    });
+    if (approval.rowsAffected !== 1)
+      throw Error("A current Founder reset approval is required.");
+  }
   if (mode === "bootstrap")
     await tx.execute({
       sql: "INSERT INTO corporate_users (id,name,username,password_hash,role,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
