@@ -20,7 +20,11 @@ export default async function Contact() {
           <a href={"mailto:" + c.email}>{c.email}</a>
         </p>
       )}
-      {c.phone && <p>{c.phone}</p>}
+      {c.phone && (
+        <p>
+          <a href={"tel:" + c.phone.replace(/[\s()-]/g, "")}>{c.phone}</a>
+        </p>
+      )}
       {c.address && (
         <p>
           <a
