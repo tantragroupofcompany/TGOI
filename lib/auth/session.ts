@@ -1,5 +1,5 @@
 import "server-only";
-import { backendEnabled } from "@/lib/backend-mode";
+import { corporateAuthEnabled } from "@/lib/backend-mode";
 import { getDb } from "@/lib/db";
 import { isCorporateRole } from "@/lib/auth/permissions";
 import { createHash, randomBytes } from "node:crypto";
@@ -57,7 +57,7 @@ function serializeCookie(token: string, maxAgeSeconds: number): string {
 }
 
 /**
- * Store a session in memory and set the HttpOnly cookie. Returns the token.
+ * Store a session digest in the database and set the HttpOnly cookie. Returns the token.
  */
 export async function createSession(input: {
   userId: string;
@@ -95,7 +95,7 @@ export async function createSession(input: {
  * expiry on active use.
  */
 export async function getSession(): Promise<CorporateSession | null> {
-  if (!backendEnabled()) return null;
+  if (!corporateAuthEnabled()) return null;
   const cookieStore = await cookies();
   const token = cookieStore.get(CORPORATE_SESSION_COOKIE)?.value;
   if (!token) return null;

@@ -1,4 +1,4 @@
-import { backendEnabled } from "@/lib/backend-mode";
+import { corporateAuthEnabled } from "@/lib/backend-mode";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Image from "next/image";
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
  * registration, no self-signup, and no demo credentials.
  */
 export default async function CorporateLoginPage() {
-  const enabled = backendEnabled();
+  const enabled = corporateAuthEnabled();
   const session = await getSession();
   if (session) {
     redirect("/corporate/dashboard");

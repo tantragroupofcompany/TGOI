@@ -22,6 +22,17 @@ function getIp(req: NextRequest): string {
 }
 
 export async function POST(req: NextRequest) {
+  try {
+    return await login(req);
+  } catch {
+    console.error("Corporate login service could not complete a request.");
+    return NextResponse.json(
+      { error: "Sign-in service unavailable. Please try again later." },
+      { status: 503 },
+    );
+  }
+}
+async function login(req: NextRequest) {
   const ip = getIp(req);
 
   // Reasonable brute-force protection.

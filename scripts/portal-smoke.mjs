@@ -21,6 +21,7 @@ const credentials = {
 const env = {
   ...process.env,
   TGOI_BACKEND_ENABLED: "1",
+  TGOI_CORPORATE_AUTH_ENABLED: "1",
   DATABASE_URL: path,
   CORPORATE_ACCESS_CODE: credentials.accessCode,
 };
@@ -236,12 +237,29 @@ try {
   await db
     .prepare("UPDATE corporate_users SET is_active=0 WHERE username='director'")
     .run();
-  const boot = spawnSync(
-    process.execPath,
-    ["scripts/bootstrap-leadership.mjs"],
-    { input: JSON.stringify(bootstrapSecrets), env },
-  );
-  assert.equal(boot.status, 0, boot.stderr.toString());
+  const seedEnv = { ...env, TGOI_CORPORATE_BOOTSTRAP_ENABLED: "1" };
+  for (const [key, role] of [
+    ["FOUNDER", "FOUNDER"],
+    ["CEO", "CEO_MD"],
+    ["CHAIRMAN", "CHAIRMAN"],
+  ]) {
+    seedEnv["TGOI_" + key + "_USERNAME"] = key.toLowerCase() + "_2026";
+    seedEnv["TGOI_" + key + "_INITIAL_PASSWORD"] = bootstrapSecrets[role];
+  }
+  const seed = () =>
+    spawnSync(
+      process.execPath,
+      [
+        "scripts/bootstrap-leadership.mjs",
+        "--from-env",
+        "--local-fixture",
+        "--verified-backup",
+      ],
+      { env: seedEnv },
+    );
+  assert.equal(seed().status, 0);
+  seedEnv.TGOI_FOUNDER_INITIAL_PASSWORD = randomBytes(18).toString("hex");
+  assert.equal(seed().status, 0);
   const accounts = {};
   for (const [role, identifier] of [
     ["FOUNDER", "founder_2026"],
@@ -269,6 +287,19 @@ try {
     assert.equal(rotated.status, 200);
     assert.equal((await rotated.json()).user.role, role);
     accounts[role] = rotated.headers.get("set-cookie").split(";")[0];
+    const dashboard = await fetch(base + "/corporate/dashboard", {
+      headers: { cookie: accounts[role] },
+    });
+    assert.equal(dashboard.status, 200);
+    assert.ok(
+      (await dashboard.text()).includes(
+        {
+          FOUNDER: "Founder",
+          CHAIRMAN: "Chairman",
+          CEO_MD: "CEO &amp; Managing Director",
+        }[role],
+      ),
+    );
     assert.equal((await submit(bootstrapSecrets[role])).status, 401);
   }
   cookie = accounts.CEO_MD;
