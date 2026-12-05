@@ -37,6 +37,17 @@ export interface LeadershipRecord {
 }
 
 export interface CompanyRecord {
+  legalName: string;
+  contactEmail: string;
+  contactNumber: string;
+  address: string;
+  registration: string;
+  archived: boolean;
+  archiveReason: string;
+  revision: string;
+  approved: boolean;
+  proposal: CompanyInput | null;
+
   id: string;
   name: string;
   image?: string;
@@ -209,6 +220,12 @@ export interface LeadershipInput {
 }
 
 export interface CompanyInput {
+  legalName: string;
+  contactEmail: string;
+  contactNumber: string;
+  address: string;
+  registration: string;
+
   name: string;
   image?: string;
   logo: string;

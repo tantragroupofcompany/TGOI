@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const SITE_URL = "https://www.tantragroupofindustries.online";
+export const SITE_URL = "https://tantragroupofindustries.online";
 export const SOCIAL_IMAGE = "/logo/official.webp";
 
 export function publicMetadata(

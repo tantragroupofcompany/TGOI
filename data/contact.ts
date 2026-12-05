@@ -22,11 +22,11 @@ export type ContactChannel = {
 export const contact = {
   title: "CONTACT US",
   subtitle: "Get in touch with TANTRA GROUP OF INDUSTRIES.",
-  email: "TANTRAGROUPOFINDUSTIRES@YAHOO.COM",
-  phone: "9099985145",
+  email: "tantragroupofindustries@yahoo.com",
+  phone: "9099948941",
   address:
     "147, NAVA PARA BAPASITARAM MADHULI PSE, BODIYA, GUJARAT, INDIA - 382245",
-  website: "https://www.tantragroupofindustries.online",
+  website: "https://tantragroupofindustries.online",
   note: "",
   notice:
     "Public visitors may view company contact information only. Internal or corporate contacts are never made public, and there is no public editing of this information.",

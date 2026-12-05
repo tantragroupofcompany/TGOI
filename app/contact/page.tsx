@@ -19,34 +19,41 @@ export default async function Contact() {
   return (
     <PublicPage label="06 / Contact" title="Contact the group">
       <p>Send a business or general enquiry to the corporate team.</p>
-      {c.email && (
-        <p>
-          <a href={"mailto:" + c.email}>{c.email}</a>
-        </p>
-      )}
-      {c.phone && (
-        <p>
-          <a href={contactPhoneHref(c.phone)}>{c.phone}</a>
-        </p>
-      )}
-      {c.address && (
-        <p>
-          <a
-            href={
-              "https://www.google.com/maps/search/?api=1&query=" +
-              encodeURIComponent(c.address)
-            }
-          >
-            {c.address} ↗
-          </a>
-        </p>
-      )}
+      <div className="contact-grid">
+        {[
+          ["Official email", c.email, "mailto:" + c.email, "✉"],
+          ["Official phone", c.phone, contactPhoneHref(c.phone), "☎"],
+          [
+            "WhatsApp contact",
+            c.phone,
+            "https://wa.me/" + contactPhoneHref(c.phone).replace(/\D/g, ""),
+            "↗",
+          ],
+          ["Registered office", c.address, "", "⌖"],
+          [
+            "Official website",
+            c.website?.replace(/^https?:\/\//, ""),
+            c.website,
+            "◎",
+          ],
+          [
+            "Google Maps",
+            c.address && "Get directions",
+            "https://www.google.com/maps/dir/?api=1&destination=" +
+              encodeURIComponent(c.address),
+            "➜",
+          ],
+        ]
+          .filter(([, value]) => value)
+          .map(([label, value, href, icon]) => (
+            <article key={label}>
+              <span aria-hidden="true">{icon}</span>
+              <h2>{label}</h2>
+              {href ? <a href={href}>{value}</a> : <address>{value}</address>}
+            </article>
+          ))}
+      </div>
       {c.officeHours && <p>{c.officeHours}</p>}
-      {c.website && (
-        <p>
-          <a href={c.website}>Official website</a>
-        </p>
-      )}
       {Object.entries(c.social)
         .filter(([, v]) => v)
         .map(([k, v]) => (

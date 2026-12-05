@@ -8,5 +8,8 @@ import type { MetadataRoute } from "next";
  */
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return sections.map((s) => ({ url: SITE_URL + s.href }));
+  return [
+    ...sections.map((s) => ({ url: SITE_URL + s.href })),
+    { url: SITE_URL + "/leadership" },
+  ];
 }

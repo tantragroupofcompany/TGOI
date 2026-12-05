@@ -60,7 +60,10 @@ export async function readFromDatabase(): Promise<SiteContent> {
     .map((row) => ({
       id: String(row.id),
       role: String(row.role_label ?? ""),
-      name: String(row.full_name ?? ""),
+      name: String(row.full_name ?? "").replace(
+        /^(NILESH|NAYNA|JAYESH) J JADAV$/,
+        "$1 JADAV",
+      ),
       photo: row.photo ? String(row.photo) : null,
       photoAlt: String(row.photo_alt ?? ""),
       biography: String(row.biography ?? ""),
@@ -75,7 +78,10 @@ export async function readFromDatabase(): Promise<SiteContent> {
     .map((row) => ({
       id: String(row.id),
       role: shortRoleFromKey(String(row.role_key ?? "")),
-      name: String(row.full_name ?? ""),
+      name: String(row.full_name ?? "").replace(
+        /^(NILESH|NAYNA|JAYESH) J JADAV$/,
+        "$1 JADAV",
+      ),
       introduction: String(row.short_intro ?? ""),
     }));
 
@@ -131,18 +137,30 @@ export async function readFromDatabase(): Promise<SiteContent> {
     },
   };
 
-  if (contact.email === "info@tantragroup.com") contact.email = "";
-  if (contact.phone === "+91 90000 00000") contact.phone = "";
+  if (
+    ["TANTRAGROUPOFINDUSTIRES@YAHOO.COM", "info@tantragroup.com"].includes(
+      contact.email,
+    )
+  )
+    contact.email = fallbackContent.contact.email;
+  if (["9099985145", "+91 90000 00000"].includes(contact.phone))
+    contact.phone = fallbackContent.contact.phone;
   if (contact.address.includes("Placeholder")) contact.address = "";
   if (contact.officeHours.includes("Placeholder")) contact.officeHours = "";
-  if (contact.website === "https://www.tantragroup.com") contact.website = "";
+  if (
+    [
+      "https://www.tantragroup.com",
+      "https://www.tantragroupofindustries.online",
+    ].includes(contact.website)
+  )
+    contact.website = fallbackContent.contact.website;
   const brandingRow = (await handle
     .prepare("SELECT * FROM branding WHERE id = 1")
     .get()) as DbRow | undefined;
 
   const linkRows = (await handle
     .prepare(
-      "SELECT * FROM website_links WHERE is_active = 1 ORDER BY display_order ASC, label ASC",
+      "SELECT * FROM website_links WHERE is_active = 1 AND (company_id IS NULL OR EXISTS (SELECT 1 FROM companies c WHERE c.id=website_links.company_id AND c.is_active=1 AND c.status IN ('LIVE','DEVELOPMENT','COMING_SOON'))) ORDER BY display_order ASC, label ASC",
     )
     .all()) as DbRow[];
 

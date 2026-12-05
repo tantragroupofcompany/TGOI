@@ -9,10 +9,18 @@ const secrets = JSON.parse(readFileSync(0, "utf8"));
 const db = await operatorDb(process.env.DATABASE_URL);
 try {
   await db.exec("BEGIN IMMEDIATE");
+  if (/^postgres(?:ql)?:/.test(process.env.DATABASE_URL))
+    await db.exec("LOCK TABLE corporate_users IN SHARE ROW EXCLUSIVE MODE");
+  if (
+    await db
+      .prepare("SELECT id FROM corporate_users WHERE is_active=1 LIMIT 1")
+      .get()
+  )
+    throw Error("Reconcile existing executive identities before provisioning.");
   for (const [role, username, name] of [
-    ["FOUNDER", "founder_2026", "NILESH J JADAV"],
-    ["CEO_MD", "ceo_2026", "JAYESH J JADAV"],
-    ["CHAIRMAN", "chairman_2026", "NAYNA J JADAV"],
+    ["FOUNDER", "founder_2026", "NILESH JADAV"],
+    ["CEO_MD", "ceo_2026", "JAYESH JADAV"],
+    ["CHAIRMAN", "chairman_2026", "NAYNA JADAV"],
   ]) {
     const password = secrets[role];
     if (

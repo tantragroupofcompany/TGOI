@@ -1,4 +1,5 @@
-﻿import { sections } from "@/data/sections";
+import { contactPhoneHref } from "@/data/contact";
+import { sections } from "@/data/sections";
 import Link from "next/link";
 import { getSiteContent } from "@/lib/content/site";
 
@@ -82,8 +83,15 @@ export default async function Footer() {
             © {year} {branding.companyName}. All rights reserved.
           </p>
           <p>
-            {contact.email}
-            {contact.phone ? ` · ${contact.phone}` : ""}
+            {contact.email && (
+              <a href={"mailto:" + contact.email}>{contact.email}</a>
+            )}
+            {contact.phone && (
+              <>
+                {" "}
+                · <a href={contactPhoneHref(contact.phone)}>{contact.phone}</a>
+              </>
+            )}
           </p>
         </div>
       </div>

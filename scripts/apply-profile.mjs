@@ -10,6 +10,12 @@ try {
       "utf8",
     ),
   );
+  await db.exec(
+    readFileSync(
+      new URL("../migrations/004-approved-identity.sql", import.meta.url),
+      "utf8",
+    ),
+  );
   await db.exec("COMMIT");
 } catch (e) {
   await db.exec("ROLLBACK");

@@ -16,6 +16,7 @@ export default async function About() {
       <PublicPage label="05 / About" title="About the group">
         <p>{c.heroIntro}</p>
         <h2 id="leadership">Corporate leadership</h2>
+        <a href="/leadership">Meet the leadership team</a>
         <p>Founder · Chairman · CEO &amp; Managing Director</p>
         <a href="/corporate/login" className="text-sm underline">
           Corporate Access

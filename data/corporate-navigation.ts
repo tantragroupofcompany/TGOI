@@ -26,6 +26,11 @@ export const corporateNavItems: CorporateNavItem[] = [
     module: "COMPANY_MANAGEMENT",
   },
   {
+    label: "Company approvals",
+    href: "/corporate/dashboard/companies?view=approvals",
+    module: "COMPANY_MANAGEMENT",
+  },
+  {
     label: "Contact",
     href: "/corporate/dashboard/contact",
     module: "CONTACT_MANAGEMENT",

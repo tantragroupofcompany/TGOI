@@ -47,6 +47,15 @@ if (socket) {
       "utf8",
     ),
   );
+  await db.exec(
+    readFileSync(
+      new URL("../migrations/003-company-governance.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  await db.exec(
+    "INSERT INTO companies(id,name,created_at,updated_at) VALUES('shoptantra','ShopTantra',0,0)",
+  );
   await db.exec("INSERT INTO settings VALUES('smoke-marker','preserve')");
   await db.close();
 }
@@ -62,18 +71,20 @@ prior.exec(
 );
 prior.close();
 let testDb;
-const server = spawn(
-  process.execPath,
-  [
-    "node_modules/next/dist/bin/next",
-    "start",
-    "--hostname",
-    "127.0.0.1",
-    "--port",
-    port,
-  ],
-  { env, stdio: ["ignore", "pipe", "inherit"] },
-);
+const startServer = () =>
+  spawn(
+    process.execPath,
+    [
+      "node_modules/next/dist/bin/next",
+      "start",
+      "--hostname",
+      "127.0.0.1",
+      "--port",
+      port,
+    ],
+    { env, stdio: ["ignore", "pipe", "inherit"] },
+  );
+let server = startServer();
 try {
   const base = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error("Startup timed out")), 30000);
@@ -146,9 +157,9 @@ try {
     assert.equal((await request("companies")).status, 401);
     assert.equal(
       socket
-        ? 4
+        ? 5
         : (await await db.prepare("pragma user_version").get()).user_version,
-      4,
+      5,
     );
     console.log(
       "valid and invalid login, role permission, logout, expiry, migration passed",
@@ -159,28 +170,31 @@ try {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(credentials),
   });
-  const cookie = login.headers.get("set-cookie").split(";")[0],
-    tag = "Fixture " + Date.now(),
+  let cookie = login.headers.get("set-cookie").split(";")[0];
+  const tag = "Fixture " + Date.now(),
     email = "fixture@example.invalid",
     ops = "/corporate/dashboard/operations?mode=";
   async function api(path, method, body, auth = true) {
     return fetch(base + "/api/corporate/" + path, {
       method,
       headers: {
-        cookie: auth ? cookie : "",
+        cookie: typeof auth === "string" ? auth : auth ? cookie : "",
         "content-type": "application/json",
       },
       body: JSON.stringify(body),
     });
   }
   async function post(path, data, { auth = false, match = "", expected } = {}) {
-    const headers = { cookie: auth ? cookie : "", origin: base };
+    const headers = {
+      cookie: typeof auth === "string" ? auth : auth ? cookie : "",
+      origin: base,
+    };
     const html = await (await fetch(base + path, { headers })).text();
     const forms = [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)].map(
       (m) => m[0],
     );
     const form = forms.find(
-      (f) => f.includes("$ACTION_REF") && f.includes(match),
+      (f) => /\$ACTION_(REF|ID)/.test(f) && f.includes(match),
     );
     assert.ok(form, "Form: " + path);
     const fd = new FormData();
@@ -203,6 +217,10 @@ try {
       randomBytes(18).toString("hex"),
     ]),
   );
+  // Retire the isolated login fixture before provisioning the three named accounts.
+  await db
+    .prepare("UPDATE corporate_users SET is_active=0 WHERE username='director'")
+    .run();
   const boot = spawnSync(
     process.execPath,
     ["scripts/bootstrap-leadership.mjs"],
@@ -238,6 +256,43 @@ try {
     accounts[role] = rotated.headers.get("set-cookie").split(";")[0];
     assert.equal((await submit(bootstrapSecrets[role])).status, 401);
   }
+  cookie = accounts.CEO_MD;
+  const roleApi = (role, path, method, body) =>
+    api(path, method, body, accounts[role]);
+  const draftResponse = await roleApi("CEO_MD", "companies", "POST", {
+    name: "Review fixture",
+    status: "LIVE",
+    isActive: true,
+  });
+  const draft = (await draftResponse.json()).data;
+  assert.equal(
+    (
+      await roleApi("CHAIRMAN", "companies/" + draft.id, "PATCH", {
+        operation: "approve",
+        revision: draft.revision,
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await roleApi("CEO_MD", "companies/" + draft.id, "PATCH", {
+        name: "Revision two",
+        status: "LIVE",
+        isActive: true,
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await roleApi("CEO_MD", "companies/" + draft.id, "PATCH", {
+        operation: "publish",
+        revision: draft.revision,
+      })
+    ).status,
+    400,
+  );
   const usersPath = "/corporate/dashboard/users";
   const manage = await (
     await fetch(base + usersPath, { headers: { cookie: accounts.FOUNDER } })
@@ -303,14 +358,115 @@ try {
   const c = await (await api("companies", "POST", company)).json();
   assert.ok(c.data.id);
   const cp = "companies/" + c.data.id;
-  assert.ok((await (await fetch(base + "/company")).text()).includes(tag));
+  const publicHas = async () =>
+    (await (await fetch(base + "/company")).text()).includes(tag);
+  const proposal = { revision: c.data.revision };
+  assert.equal(await publicHas(), false);
   assert.equal(
-    (await api(cp, "PATCH", { ...company, isActive: false })).status,
+    (await api(cp, "PATCH", { ...proposal, operation: "approve" })).status,
+    400,
+  );
+  assert.equal(
+    (await api(cp, "PATCH", { ...proposal, operation: "publish" })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await api(
+        cp,
+        "PATCH",
+        { ...proposal, operation: "approve" },
+        accounts.FOUNDER,
+      )
+    ).status,
     200,
   );
-  assert.ok(!(await (await fetch(base + "/company")).text()).includes(tag));
-  assert.equal((await api(cp, "DELETE")).status, 400);
-  assert.equal((await api(cp + "?confirm=true", "DELETE")).status, 200);
+  assert.equal(
+    (await api(cp, "PATCH", { revision: "stale", operation: "publish" }))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await api(cp, "PATCH", { ...proposal, operation: "publish" })).status,
+    200,
+  );
+  assert.equal(await publicHas(), true);
+  assert.equal(
+    (await api(cp, "PATCH", { ...company, isActive: false }, accounts.FOUNDER))
+      .status,
+    200,
+  );
+  assert.equal(await publicHas(), false);
+  assert.equal(
+    (await api(cp + "?confirm=true", "DELETE", { reason: "test" })).status,
+    403,
+  );
+  assert.equal(
+    (await api(cp, "DELETE", { reason: "test" }, accounts.FOUNDER)).status,
+    400,
+  );
+  assert.equal(
+    (await api(cp + "?confirm=true", "DELETE", {}, accounts.FOUNDER)).status,
+    400,
+  );
+  assert.equal(
+    (
+      await api(
+        cp + "?confirm=true",
+        "DELETE",
+        { reason: "test" },
+        accounts.FOUNDER,
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await db
+        .prepare("SELECT archive_reason FROM companies WHERE id=?")
+        .get(c.data.id)
+    ).archive_reason,
+    "test",
+  );
+  assert.ok(
+    (await (await api(cp, "GET")).json()).data.some(
+      (h) => h.action === "COMPANY_ARCHIVED",
+    ),
+  );
+  for (const patch of [
+    { isActive: false },
+    { status: "INACTIVE" },
+    { name: "Renamed" },
+  ])
+    assert.equal(
+      (await api("companies/shoptantra", "PATCH", patch, accounts.FOUNDER))
+        .status,
+      400,
+    );
+  assert.equal(
+    (
+      await api(
+        "companies/shoptantra?confirm=true",
+        "DELETE",
+        { reason: "test" },
+        accounts.FOUNDER,
+      )
+    ).status,
+    400,
+  );
+  for (const sql of [
+    "DELETE FROM companies",
+    "UPDATE companies SET archived=1",
+    "UPDATE companies SET is_active=0",
+    "UPDATE companies SET status='INACTIVE'",
+    "UPDATE companies SET id='renamed'",
+  ])
+    await assert.rejects(
+      async () => await db.prepare(sql + " WHERE id='shoptantra'").run(),
+    );
+  console.log(
+    "Verified stored revisions, approval before publication, archive reason/history and ShopTantra API/database protection.",
+  );
   await post(
     ops + "Content",
     {
@@ -446,12 +602,13 @@ try {
     "/about",
     "/contact",
     "/corporate/login",
+    "/leadership",
   ]) {
     assert.ok(home.includes('href="' + path + '"'));
     assert.equal((await fetch(base + path)).status, 200);
   }
   const sitemap = await (await fetch(base + "/sitemap.xml")).text();
-  assert.equal((sitemap.match(/<loc>/g) || []).length, 6);
+  assert.equal((sitemap.match(/<loc>/g) || []).length, 7);
   assert.ok(
     !(await (await fetch(base + "/employment")).text()).includes(person.email),
   );
@@ -487,25 +644,152 @@ try {
       ).status,
       403,
     );
-    await db
-      .prepare(
-        "UPDATE corporate_users SET role='FOUNDER' WHERE username='director'",
-      )
-      .run();
+    const founderCookie = accounts.FOUNDER;
+    const assetCompany = (
+      await (
+        await api(
+          "companies",
+          "POST",
+          {
+            name: "Asset owner",
+            logo: result.data.url,
+            status: "LIVE",
+            isActive: true,
+          },
+          founderCookie,
+        )
+      ).json()
+    ).data;
     assert.equal(
       (
         await api(
           "uploads?confirm=true&name=" + result.data.url.split("/").pop(),
           "DELETE",
+          undefined,
+          founderCookie,
+        )
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await api(
+          "companies/" + assetCompany.id,
+          "PATCH",
+          { logo: "/logo/official.webp" },
+          founderCookie,
+        )
+      ).status,
+      200,
+    );
+    assert.ok(
+      (await (await fetch(base + "/company")).text()).includes(
+        "/logo/official.webp",
+      ),
+    );
+
+    assert.equal(
+      (
+        await api(
+          "uploads?confirm=true&name=" + result.data.url.split("/").pop(),
+          "DELETE",
+          undefined,
+          founderCookie,
         )
       ).status,
       200,
     );
     assert.equal((await fetch(base + result.data.url)).status, 404);
   }
+  // Verify a restorable snapshot through a new, independent database connection.
+  if (!socket) {
+    const backup = spawnSync(
+      process.execPath,
+      ["scripts/backup-sqlite.mjs", path, dir],
+      { encoding: "utf8" },
+    );
+    assert.equal(backup.status, 0);
+    const restored = new DatabaseSync(backup.stdout.trim(), { readOnly: true });
+    try {
+      assert.equal(
+        restored.prepare("SELECT status FROM enquiries WHERE id=?").get(e.id)
+          .status,
+        "Closed",
+      );
+      assert.equal(
+        restored
+          .prepare("SELECT status FROM applications WHERE id=?")
+          .get(application.id).status,
+        "Shortlisted",
+      );
+      assert.equal(
+        restored
+          .prepare("SELECT archive_reason FROM companies WHERE id=?")
+          .get(c.data.id).archive_reason,
+        "test",
+      );
+      assert.equal(
+        restored
+          .prepare("SELECT count(*) n FROM corporate_users WHERE is_active=1")
+          .get().n,
+        3,
+      );
+    } finally {
+      restored.close();
+    }
+  }
+  const stopped = once(server, "exit");
+  server.kill();
+  await stopped;
+  server = startServer();
+  for (let attempt = 0; attempt < 80; attempt++) {
+    try {
+      if ((await fetch(base + "/contact")).ok) break;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 125));
+  }
+  const afterRestart = await api("companies", "GET");
+  assert.equal(afterRestart.status, 200);
+  assert.ok(
+    (await afterRestart.json()).data.some(
+      (row) => row.id === c.data.id && row.archived,
+    ),
+  );
+  assert.equal((await api("resumes/" + application.id, "GET")).status, 200);
+  assert.ok(
+    (
+      await (
+        await fetch(base + ops + "Enquiries", { headers: { cookie } })
+      ).text()
+    ).includes(tag),
+  );
+  const chairman = await db
+    .prepare("SELECT id FROM corporate_users WHERE role='CHAIRMAN'")
+    .get();
+  const temporary = randomBytes(18).toString("hex");
+  await post(
+    usersPath,
+    { id: chairman.id, temporary },
+    { auth: accounts.FOUNDER, match: 'name="temporary"' },
+  );
+  assert.equal((await roleApi("CHAIRMAN", "companies", "GET")).status, 401);
+  assert.equal(
+    (
+      await fetch(base + "/api/corporate/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: "chairman_2026",
+          password: temporary,
+          accessCode: credentials.accessCode,
+        }),
+      })
+    ).status,
+    428,
+  );
   const reset = spawnSync(
     process.execPath,
-    ["scripts/corporate-account.mjs", "reset", "director@example.invalid"],
+    ["scripts/corporate-account.mjs", "reset", "ceo_2026"],
     { input: randomBytes(24).toString("hex"), env },
   );
   assert.equal(reset.status, 0);

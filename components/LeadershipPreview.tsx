@@ -29,7 +29,7 @@ export default function LeadershipPreview({
             </h2>
           </div>
           <Link
-            href="/about#leadership"
+            href="/leadership"
             className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-[0.15em] text-gold-300 transition hover:text-gold-200"
           >
             VIEW FULL LEADERSHIP

@@ -1,3 +1,4 @@
+import { hashPassword } from "@/lib/auth/password";
 import { allowedModules } from "@/lib/auth/effective";
 import { MODULES_FOR_ROLE } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/guards";
@@ -31,6 +32,48 @@ async function save(f: FormData) {
         guard.session.userId,
         "Security",
         role,
+        "success",
+      );
+  });
+  revalidatePath(path);
+}
+async function recover(f: FormData) {
+  "use server";
+  const guard = await requirePermission("SETTINGS");
+  if ("response" in guard || guard.session.role !== "FOUNDER")
+    throw Error("Access denied");
+  const id = String(f.get("id")),
+    password = String(f.get("temporary") || "");
+  if (password.length < 14 || Buffer.byteLength(password) > 72)
+    throw Error(
+      "Temporary password must be 14 characters or longer and at most 72 bytes.",
+    );
+  const hash = await hashPassword(password),
+    db = getDb();
+  await transaction(async () => {
+    const change = await db
+      .prepare(
+        "UPDATE corporate_users SET password_hash=?,updated_at=? WHERE id=? AND role IN ('CEO_MD','CHAIRMAN') AND is_active=1",
+      )
+      .run(hash, Date.now(), id);
+    if (!change.changes) throw Error("Account cannot be reset.");
+    await db.prepare("DELETE FROM corporate_sessions WHERE user_id=?").run(id);
+    await db
+      .prepare(
+        "INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+      )
+      .run("rotate:" + id, "1");
+    await db
+      .prepare(
+        "INSERT INTO activity_logs(id,timestamp,action,user_id,module,target,status) VALUES(?,?,?,?,?,?,?)",
+      )
+      .run(
+        randomUUID(),
+        Date.now(),
+        "ACCOUNT_RESET",
+        guard.session.userId,
+        "Security",
+        id,
         "success",
       );
   });
@@ -96,6 +139,36 @@ export default async function Users() {
           )}
         </form>
       ))}
+      <h2>Executive password recovery</h2>
+      <form action={recover} className="my-5 grid gap-3 border p-4">
+        <label>
+          Executive{" "}
+          <select name="id" required>
+            {users
+              .filter(
+                (u) =>
+                  u.is_active &&
+                  ["CEO_MD", "CHAIRMAN"].includes(String(u.role)),
+              )
+              .map((u) => (
+                <option key={String(u.id)} value={String(u.id)}>
+                  {String(u.name)}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label>
+          Temporary password{" "}
+          <input
+            name="temporary"
+            type="password"
+            required
+            minLength={14}
+            autoComplete="new-password"
+          />
+        </label>
+        <button className="cta">Reset password and revoke sessions</button>
+      </form>
       <h2>Role permissions</h2>
       {await Promise.all(
         (["CHAIRMAN", "CEO_MD"] as const).map(async (role) => {

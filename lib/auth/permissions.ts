@@ -21,8 +21,6 @@ export type CorporateModule =
 export const CORPORATE_ROLES: readonly CorporateRole[] = [
   "FOUNDER",
   "CHAIRMAN",
-  "CEO",
-  "MD",
   "CEO_MD",
 ];
 

@@ -36,7 +36,7 @@ export type LeaderProfile = {
 export const founder: LeaderProfile = {
   id: "founder",
   role: "FOUNDER",
-  name: "NILESH J JADAV",
+  name: "NILESH JADAV",
   photo: null,
   photoAlt: "",
   biography: "",
@@ -49,7 +49,7 @@ export const founder: LeaderProfile = {
 export const chairman: LeaderProfile = {
   id: "chairman",
   role: "CHAIRMAN",
-  name: "NAYNA J JADAV",
+  name: "NAYNA JADAV",
   photo: null,
   photoAlt: "",
   biography: "",
@@ -62,7 +62,7 @@ export const chairman: LeaderProfile = {
 export const ceoMd: LeaderProfile = {
   id: "ceo-md",
   role: "CEO & MANAGING DIRECTOR",
-  name: "JAYESH J JADAV",
+  name: "JAYESH JADAV",
   photo: null,
   photoAlt: "",
   biography: "",
