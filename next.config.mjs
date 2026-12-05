@@ -2,11 +2,17 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  serverExternalPackages: ["@libsql/client", "libsql"],
   images: {
     // Local SVG brand assets (logo / logo placeholders).
-    dangerouslyAllowSVG: false,
+    dangerouslyAllowSVG: true,
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
+  },
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      afterFiles: [],
+      fallback: [{ source: "/uploads/:name", destination: "/api/media/:name" }],
+    };
   },
   async headers() {
     return [

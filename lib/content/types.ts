@@ -39,8 +39,8 @@ export interface LeadershipRecord {
 export interface CompanyRecord {
   id: string;
   name: string;
-  logo: string;
   image?: string;
+  logo: string;
   shortDescription: string;
   fullDescription: string;
   category: string;
@@ -123,8 +123,8 @@ export interface PublicLeaderPreview {
 export interface PublicCompany {
   id: string;
   name: string;
-  logo: string;
   image?: string;
+  logo: string;
   description: string;
   category: string;
   website: string;
@@ -210,8 +210,8 @@ export interface LeadershipInput {
 
 export interface CompanyInput {
   name: string;
-  logo: string;
   image?: string;
+  logo: string;
   shortDescription: string;
   fullDescription: string;
   category: string;

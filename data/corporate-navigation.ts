@@ -9,80 +9,90 @@ export interface CorporateNavItem {
 
 /** Sidebar navigation for the protected corporate dashboard. */
 export const corporateNavItems: CorporateNavItem[] = [
+  {
+    label: "Corporate users",
+    href: "/corporate/dashboard/users",
+    module: "SETTINGS",
+  },
   { label: "Overview", href: "/corporate/dashboard", module: null },
   {
-    label: "Company management",
-    href: "/corporate/dashboard/companies",
-    module: "COMPANY_MANAGEMENT",
-  },
-  {
-    label: "Leadership management",
+    label: "Leadership",
     href: "/corporate/dashboard/leadership",
     module: "LEADERSHIP_MANAGEMENT",
   },
   {
-    label: "Home page management",
-    href: "/corporate/dashboard/operations/home",
-    module: "WEBSITE_MANAGEMENT",
+    label: "Company & business divisions",
+    href: "/corporate/dashboard/companies",
+    module: "COMPANY_MANAGEMENT",
   },
   {
-    label: "Introduction management",
-    href: "/corporate/dashboard/operations/introduction",
-    module: "WEBSITE_MANAGEMENT",
-  },
-  {
-    label: "Employment management",
-    href: "/corporate/dashboard/operations/jobs",
-    module: "EMPLOYMENT",
-  },
-  {
-    label: "Job applications",
-    href: "/corporate/dashboard/operations/applications",
-    module: "EMPLOYMENT",
-  },
-  {
-    label: "About management",
-    href: "/corporate/dashboard/operations/about",
-    module: "WEBSITE_MANAGEMENT",
-  },
-  {
-    label: "Contact enquiries",
-    href: "/corporate/dashboard/operations/enquiries",
+    label: "Contact",
+    href: "/corporate/dashboard/contact",
     module: "CONTACT_MANAGEMENT",
   },
   {
-    label: "Business divisions",
+    label: "Branding",
+    href: "/corporate/dashboard/branding",
+    module: "BRANDING_MANAGEMENT",
+  },
+  {
+    label: "Home page",
+    href: "/corporate/dashboard/operations?mode=Content&section=Home",
+    module: "WEBSITE_MANAGEMENT",
+  },
+  {
+    label: "Introduction",
+    href: "/corporate/dashboard/operations?mode=Content&section=Introduction",
+    module: "WEBSITE_MANAGEMENT",
+  },
+  {
+    label: "About",
+    href: "/corporate/dashboard/operations?mode=Content&section=About",
+    module: "WEBSITE_MANAGEMENT",
+  },
+  {
+    label: "Content approval",
+    href: "/corporate/dashboard/operations?mode=Content&drafts=1",
+    module: "WEBSITE_MANAGEMENT",
+  },
+  {
+    label: "Employment",
+    href: "/corporate/dashboard/operations?mode=Vacancies",
+    module: "EMPLOYMENT_MANAGEMENT",
+  },
+  {
+    label: "Applications",
+    href: "/corporate/dashboard/operations?mode=Applications",
+    module: "EMPLOYMENT_MANAGEMENT",
+  },
+  {
+    label: "Enquiries",
+    href: "/corporate/dashboard/operations?mode=Enquiries",
+    module: "CONTACT_MANAGEMENT",
+  },
+  {
+    label: "Website Links",
     href: "/corporate/dashboard/websites",
     module: "WEBSITE_MANAGEMENT",
   },
   {
-    label: "Media management",
-    href: "/corporate/dashboard/operations/media",
-    module: "BRANDING_MANAGEMENT",
-  },
-  {
-    label: "Content approval",
-    href: "/corporate/dashboard/operations/approval",
-    module: "PUBLISH",
-  },
-  {
-    label: "Corporate users",
-    href: "/corporate/dashboard/operations/users",
-    module: "SETTINGS",
+    label: "Media library",
+    href: "/corporate/dashboard/media",
+    module: "COMPANY_MANAGEMENT",
   },
   {
     label: "Security settings",
-    href: "/corporate/dashboard/operations/security",
+    href: "/corporate/dashboard/security",
     module: "SETTINGS",
   },
   {
-    label: "Audit logs",
-    href: "/corporate/dashboard/logs",
-    module: "ACTIVITY_LOGS",
-  },
-  {
-    label: "Website settings",
+    label: "Settings",
     href: "/corporate/dashboard/settings",
     module: "SETTINGS",
+  },
+  {
+    label: "Activity Logs",
+    href: "/corporate/dashboard/logs",
+    module: "ACTIVITY_LOGS",
   },
 ];

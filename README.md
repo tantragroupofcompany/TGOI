@@ -3,17 +3,7 @@
 Official public website of **Tantra Group of Industries (TGOI)** — a parent company
 building businesses, creating opportunities, and shaping the future.
 
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:b071b3ad178e067e9ee318476ef93faba7a0075e55f87af45b88c76460b404c8 -->
-
-## Current corporate portal
-
-The six public sections, employment and contact intake, management dashboard, account provisioning and deployment procedure are documented in [Corporate portal operations](OPERATIONS.md). Use that runbook and the current package scripts for setup, testing and launch. The phase summaries below describe earlier releases.
-
 ## Phase 1 Scope
-
-<!-- /coderabbit-ai-generated:v1 -->
 
 Phase 1 delivered the public foundation of the website:
 

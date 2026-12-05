@@ -17,8 +17,8 @@ import type { CompanyRecord } from "@/lib/content/types";
 
 interface FormState {
   name: string;
-  logo: string;
   image: string;
+  logo: string;
   shortDescription: string;
   fullDescription: string;
   category: string;
@@ -32,8 +32,8 @@ interface FormState {
 
 const emptyForm: FormState = {
   name: "",
-  logo: "",
   image: "",
+  logo: "",
   shortDescription: "",
   fullDescription: "",
   category: "",
@@ -81,8 +81,8 @@ export default function CompanyManager() {
 
   const formFromRecord = (r: CompanyRecord): FormState => ({
     name: r.name,
-    logo: r.logo,
     image: r.image || "",
+    logo: r.logo,
     shortDescription: r.shortDescription,
     fullDescription: r.fullDescription,
     category: r.category,
@@ -225,16 +225,18 @@ export default function CompanyManager() {
             </Field>
           </div>
 
+          <Field label="Company image">
+            <ImageUpload
+              value={form.image}
+              onChange={(url) => update("image", url)}
+              label="Upload company image"
+            />
+          </Field>
           <Field label="Company Logo">
             <ImageUpload
               value={form.logo}
               onChange={(url) => update("logo", url)}
               label="Upload logo"
-            />
-            <ImageUpload
-              value={form.image}
-              onChange={(url) => update("image", url)}
-              label="Upload division image"
             />
           </Field>
 
@@ -318,14 +320,12 @@ export default function CompanyManager() {
           </div>
 
           <details>
-            <summary>Preview changes</summary>
-            <article className="portal-panel">
-              <h2>{form.name}</h2>
-              <p>{form.category}</p>
-              <p>{form.shortDescription}</p>
-              <p>{form.fullDescription}</p>
-              <small>{form.isActive ? form.status : "Unpublished"}</small>
-            </article>
+            <summary>Preview profile</summary>
+            <h3>{form.name}</h3>
+            <p>{form.category}</p>
+            <p>{form.shortDescription}</p>
+            <p>{form.fullDescription}</p>
+            <p>{form.website}</p>
           </details>
           <FormButtons onCancel={cancel} busy={busy} />
         </form>

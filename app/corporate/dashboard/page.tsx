@@ -1,4 +1,4 @@
-import { effectivePermission } from "@/lib/auth/guards";
+import { allowedModules } from "@/lib/auth/effective";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession } from "@/lib/auth/session";
@@ -18,15 +18,11 @@ export default async function CorporateDashboardPage() {
     return null;
   }
 
-  const accessible = (
-    await Promise.all(
-      corporateNavItems.map(async (i) =>
-        !i.module || (await effectivePermission(session.role, i.module))
-          ? i
-          : null,
-      ),
-    )
-  ).filter((i) => i !== null);
+  const granted = new Set(await allowedModules(session.role));
+  const accessible = corporateNavItems.filter(
+    (item) => item.module === null || granted.has(item.module),
+  );
+
   return (
     <div className="space-y-8">
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 sm:p-10">

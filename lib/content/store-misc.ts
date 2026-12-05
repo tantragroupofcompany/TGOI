@@ -1,4 +1,3 @@
-import { officialValue } from "@/data/official";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { getDb, type DbRow } from "@/lib/db";
@@ -57,7 +56,7 @@ function mapWebsiteLinkRow(row: DbRow): WebsiteLinkRecord {
 }
 
 export async function listWebsiteLinks(): Promise<WebsiteLinkRecord[]> {
-  const handle = await getDb();
+  const handle = getDb();
   const rows = (await handle
     .prepare(
       "SELECT * FROM website_links ORDER BY display_order ASC, label ASC",
@@ -69,7 +68,7 @@ export async function listWebsiteLinks(): Promise<WebsiteLinkRecord[]> {
 export async function getWebsiteLink(
   id: string,
 ): Promise<WebsiteLinkRecord | null> {
-  const handle = await getDb();
+  const handle = getDb();
   const row = (await handle
     .prepare("SELECT * FROM website_links WHERE id = ?")
     .get(id)) as DbRow | undefined;
@@ -84,7 +83,7 @@ export async function createWebsiteLink(
   if (!validated.ok) throw new Error(validated.error);
   const d = validated.data;
 
-  const handle = await getDb();
+  const handle = getDb();
   const id = randomUUID();
   const ts = now();
   await handle
@@ -122,7 +121,7 @@ export async function updateWebsiteLink(
   if (!validated.ok) throw new Error(validated.error);
   const d = validated.data;
 
-  const handle = await getDb();
+  const handle = getDb();
   const existing = (await handle
     .prepare("SELECT * FROM website_links WHERE id = ?")
     .get(id)) as DbRow | undefined;
@@ -156,7 +155,7 @@ export async function deleteWebsiteLink(
   id: string,
   actor: Actor,
 ): Promise<boolean> {
-  const handle = await getDb();
+  const handle = getDb();
   const existing = (await handle
     .prepare("SELECT * FROM website_links WHERE id = ?")
     .get(id)) as DbRow | undefined;
@@ -177,8 +176,8 @@ export async function deleteWebsiteLink(
 
 function mapContactRow(row: DbRow): ContactRecord {
   return {
-    email: officialValue(String(row.email ?? "")),
-    phone: officialValue(String(row.phone ?? "")),
+    email: String(row.email ?? ""),
+    phone: String(row.phone ?? ""),
     address: String(row.address ?? ""),
     website: String(row.website ?? ""),
     officeHours: String(row.office_hours ?? ""),
@@ -193,7 +192,7 @@ function mapContactRow(row: DbRow): ContactRecord {
 }
 
 export async function getContact(): Promise<ContactRecord> {
-  const handle = await getDb();
+  const handle = getDb();
   const row = (await handle
     .prepare("SELECT * FROM contact_details WHERE id = 1")
     .get()) as DbRow | undefined;
@@ -208,7 +207,7 @@ export async function updateContact(
   if (!validated.ok) throw new Error(validated.error);
   const d = validated.data;
 
-  const handle = await getDb();
+  const handle = getDb();
   await handle
     .prepare(
       `UPDATE contact_details SET
@@ -249,7 +248,7 @@ function mapBrandingRow(row: DbRow): BrandingRecord {
 }
 
 export async function getBranding(): Promise<BrandingRecord> {
-  const handle = await getDb();
+  const handle = getDb();
   const row = (await handle
     .prepare("SELECT * FROM branding WHERE id = 1")
     .get()) as DbRow | undefined;
@@ -264,7 +263,7 @@ export async function updateBranding(
   if (!validated.ok) throw new Error(validated.error);
   const d = validated.data;
 
-  const handle = await getDb();
+  const handle = getDb();
   await handle
     .prepare(
       `UPDATE branding SET
@@ -296,7 +295,7 @@ const SETTING_KEYS = [
 ] as const;
 
 export async function getSettings(): Promise<SettingsRecord> {
-  const handle = await getDb();
+  const handle = getDb();
   const rows = (await handle
     .prepare("SELECT key, value FROM settings")
     .all()) as DbRow[];
@@ -332,7 +331,7 @@ export async function updateSettings(
       : "standard",
   };
 
-  const handle = await getDb();
+  const handle = getDb();
   const upsert = handle.prepare(
     "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
   );

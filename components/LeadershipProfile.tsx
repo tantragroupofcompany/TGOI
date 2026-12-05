@@ -7,7 +7,6 @@ interface LeadershipProfileProps {
   profile: LeaderProfile | PublicLeaderProfile;
   /** Alternate the photo/text ordering for a dynamic, premium layout. */
   reverse?: boolean;
-  responsibilities?: string;
 }
 
 /**
@@ -19,7 +18,6 @@ interface LeadershipProfileProps {
 export default function LeadershipProfile({
   profile,
   reverse = false,
-  responsibilities,
 }: LeadershipProfileProps) {
   return (
     <section
@@ -82,35 +80,32 @@ export default function LeadershipProfile({
             </h2>
 
             <p className="mt-5 leading-relaxed text-slate-600">
-              {profile.role === "CEO & MD" && (
-                <strong className="block">
-                  Chief Executive Officer &amp; Managing Director
-                </strong>
-              )}
               {profile.biography}
             </p>
 
-            {responsibilities && <div className="mt-5"><h3 className="font-semibold text-night-900">Company responsibilities</h3><p className="mt-2 text-slate-600">{responsibilities}</p></div>}
-
             {/* Personal insight */}
-            <div className="mt-7 rounded-xl border-l-4 border-gold-500 bg-slate-50 p-6">
-              <h3 className="text-sm font-bold uppercase tracking-wide text-night-900">
-                {profile.insightHeading}
-              </h3>
-              <p className="mt-2 leading-relaxed text-night-800">
-                {profile.insightStatement}
-              </p>
-            </div>
+            {profile.insightStatement && (
+              <div className="mt-7 rounded-xl border-l-4 border-gold-500 bg-slate-50 p-6">
+                <h3 className="text-sm font-bold uppercase tracking-wide text-night-900">
+                  {profile.insightHeading}
+                </h3>
+                <p className="mt-2 leading-relaxed text-night-800">
+                  {profile.insightStatement}
+                </p>
+              </div>
+            )}
 
             {/* Message */}
-            <div className="mt-6">
-              <h3 className="text-sm font-bold uppercase tracking-wide text-gold-700">
-                {profile.messageHeading}
-              </h3>
-              <p className="mt-2 leading-relaxed text-slate-600">
-                {profile.message}
-              </p>
-            </div>
+            {profile.message && (
+              <div className="mt-6">
+                <h3 className="text-sm font-bold uppercase tracking-wide text-gold-700">
+                  {profile.messageHeading}
+                </h3>
+                <p className="mt-2 leading-relaxed text-slate-600">
+                  {profile.message}
+                </p>
+              </div>
+            )}
           </Reveal>
         </div>
       </div>

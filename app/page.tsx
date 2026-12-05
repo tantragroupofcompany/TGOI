@@ -1,70 +1,88 @@
-import PageImage from "@/components/PageImage";
-import PageMessage from "@/components/PageMessage";
-import Link from "next/link";
-import type { Metadata } from "next";
+import { publicMetadata, SITE_URL, SOCIAL_IMAGE } from "@/data/site-meta";
+import { Published } from "@/components/PublicPage";
 import Hero from "@/components/Hero";
 import About from "@/components/About";
 import VisionMission from "@/components/VisionMission";
-import Companies from "@/components/Companies";
+import Directory from "@/components/Directory";
+import Link from "next/link";
 import LeadershipPreview from "@/components/LeadershipPreview";
 import ContactPreview from "@/components/ContactPreview";
 import { getSiteContent } from "@/lib/content/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-  title: "TANTRA GROUP OF INDUSTRIES (TGOI) | Official Corporate Website",
-  description:
-    "Official parent company portal of Tantra Group of Industries (TGOI) — building, nurturing, and scaling businesses across commerce, technology, and services.",
-  openGraph: {
-    images: ["/images/tgoi-logo.webp"],
-    title: "TANTRA GROUP OF INDUSTRIES (TGOI)",
-    description:
-      "Building Businesses. Creating Opportunities. Shaping The Future.",
-    type: "website",
-  },
-};
+export const metadata = publicMetadata(
+  "/",
+  "TANTRA GROUP OF INDUSTRIES (TGOI) | Official Corporate Website",
+  "Official parent company portal of Tantra Group of Industries (TGOI) — building, nurturing, and scaling businesses across commerce, technology, and services.",
+);
 
 export default async function HomePage() {
   const content = await getSiteContent();
 
   return (
     <>
-      <Hero intro={content.heroIntro} />
-      <PageImage page="home" />
-      <PageMessage slug="home" section="profile">
-        <About />
-      </PageMessage>
-      <PageMessage slug="home" section="purpose">
-        <VisionMission />
-      </PageMessage>
-      <Companies companies={content.companies} />
-      <LeadershipPreview leaders={content.leaderPreviews} />
-      <PageMessage slug="announcements" />
-      <section className="portal-panel">
-        <h2>Employment</h2>
-        <p>Find opportunities across the group.</p>
-        <Link href="/employment">Explore current openings →</Link>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            name: content.branding.companyName,
+            alternateName: "TGOI",
+            url: SITE_URL,
+            logo: new URL(SOCIAL_IMAGE, SITE_URL).href,
+            email: content.contact.email,
+            telephone: content.contact.phone,
+            address: content.contact.address,
+            member: content.leaderProfiles.map((p) => ({
+              "@type": "Person",
+              name: p.name,
+              jobTitle: p.role,
+            })),
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
+      <Hero />
+      <section className="wrap">
+        <Published section="Home" />
       </section>
-      <PageMessage slug="home" section="highlights">
-        <section className="portal-panel">
-          <h2>Group highlights</h2>
-          <p>
-            {content.companies.length} published business profiles ·{" "}
-            {content.leaderProfiles.length} leadership profiles
-          </p>
-          {content.leaderProfiles.map((p) => (
-            <article key={p.id}>
-              <h3>{p.role} message</h3>
-              <p>{p.message}</p>
-              <small>{p.name}</small>
-            </article>
-          ))}
+      <Directory companies={content.companies} />
+      <About />
+      <VisionMission />
+      <section className="paper">
+        <div className="wrap">
+          <div className="kicker">Employment</div>
+          <h2>Careers with the group</h2>
+          <Link href="/employment">View current openings →</Link>
+        </div>
+      </section>
+      <LeadershipPreview leaders={content.leaderPreviews} />
+      {content.leaderProfiles.some((p) => p.message) && (
+        <section className="paper">
+          <div className="wrap">
+            <h2>Messages from our leadership</h2>
+            {content.leaderProfiles
+              .filter((p) => p.message)
+              .map((p) => (
+                <article key={p.id}>
+                  <h3>{p.messageHeading || p.role}</h3>
+                  <blockquote>{p.message}</blockquote>
+                  <p>
+                    {p.name} · {p.role}
+                  </p>
+                </article>
+              ))}
+          </div>
         </section>
-      </PageMessage>
+      )}
+      <section className="paper">
+        <div className="wrap">
+          <h2>Group announcements</h2>
+          <Published section="Announcements" />
+        </div>
+      </section>
       <ContactPreview contact={content.contact} />
-      <PageMessage slug="home" />
     </>
   );
 }

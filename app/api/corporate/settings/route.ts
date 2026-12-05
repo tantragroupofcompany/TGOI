@@ -19,8 +19,6 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
   const guarded = await guardModule("SETTINGS");
   if (guarded.response) return guarded.response;
 
-  const publish = await guardModule("PUBLISH");
-  if (publish.response) return publish.response;
   return handleAction(async () => {
     const body: unknown = await req.json().catch(() => null);
     const updated = await updateSettings(body, actorOf(guarded.session));

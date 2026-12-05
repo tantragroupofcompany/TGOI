@@ -1,20 +1,26 @@
-﻿import CorporateAccessBanner from "./CorporateAccessBanner";
+import Image from "next/image";
 import Link from "next/link";
 import type { PublicLeaderPreview } from "@/lib/content/types";
-import { fallbackContent } from "@/data/fallback-data";
 
 export default function LeadershipPreview({
   leaders,
 }: {
-  leaders?: PublicLeaderPreview[];
+  leaders: PublicLeaderPreview[];
 }) {
-  const list = leaders ?? fallbackContent.leaderPreviews;
+  const list = leaders;
 
   return (
     <section className="bg-night-900 py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
+            <Image
+              src="/logo/official.webp"
+              alt="TANTRA GROUP OF INDUSTRIES"
+              width={116}
+              height={77}
+              className="mb-4 rounded bg-white object-contain"
+            />
             <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-gold-400">
               Leadership
             </p>
@@ -23,7 +29,7 @@ export default function LeadershipPreview({
             </h2>
           </div>
           <Link
-            href="/leadership"
+            href="/about#leadership"
             className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-[0.15em] text-gold-300 transition hover:text-gold-200"
           >
             VIEW FULL LEADERSHIP
@@ -68,8 +74,13 @@ export default function LeadershipPreview({
             </article>
           ))}
         </div>
+        <Link
+          href="/corporate/login"
+          className="mt-6 inline-block text-sm text-slate-300 underline"
+        >
+          Corporate Access
+        </Link>
       </div>
-      <CorporateAccessBanner />
     </section>
   );
 }

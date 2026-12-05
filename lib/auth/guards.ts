@@ -1,10 +1,9 @@
-import { getDb } from "@/lib/db";
-import type { CorporateRole } from "./permissions";
 import "server-only";
 import { NextResponse } from "next/server";
 import { getSession, type CorporateSession } from "@/lib/auth/session";
 import { recordActivity } from "@/lib/security/activity-log";
-import { hasPermission, type CorporateModule } from "@/lib/auth/permissions";
+import { allowedModules } from "./effective";
+import { type CorporateModule } from "@/lib/auth/permissions";
 
 export type { CorporateSession };
 
@@ -34,7 +33,7 @@ export async function requirePermission(
   if ("response" in guard) {
     return guard;
   }
-  if (!(await effectivePermission(guard.session.role, module))) {
+  if (!(await allowedModules(guard.session.role)).includes(module)) {
     await recordActivity("UNAUTHORIZED_ACCESS", guard.session.userId, {
       module,
     });
@@ -55,20 +54,9 @@ export async function pageHasModulePermission(
 ): Promise<boolean> {
   const session = await getSession();
   if (!session) return false;
-  if (!(await effectivePermission(session.role, module))) {
+  if (!(await allowedModules(session.role)).includes(module)) {
     await recordActivity("UNAUTHORIZED_ACCESS", session.userId, { module });
     return false;
   }
   return true;
-}
-export async function effectivePermission(
-  role: CorporateRole,
-  module: CorporateModule,
-) {
-  if (role === "FOUNDER") return true;
-  if (module === "SETTINGS") return false;
-  const r = await (await getDb())
-    .prepare("SELECT allowed FROM permissions WHERE role=? AND module=?")
-    .get(role, module);
-  return r ? Number(r.allowed) === 1 : hasPermission(role, module);
 }

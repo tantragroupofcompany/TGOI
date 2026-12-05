@@ -5,12 +5,11 @@
  * assign themselves a role — roles are granted only through internal account
  * provisioning/management logic.
  */
-export type CorporateRole = "FOUNDER" | "CHAIRMAN" | "CEO" | "MD";
+export type CorporateRole = "FOUNDER" | "CHAIRMAN" | "CEO" | "MD" | "CEO_MD";
 
 /** Modules that corporate members may manage, now and in future phases. */
 export type CorporateModule =
-  | "PUBLISH"
-  | "EMPLOYMENT"
+  | "EMPLOYMENT_MANAGEMENT"
   | "LEADERSHIP_MANAGEMENT"
   | "COMPANY_MANAGEMENT"
   | "CONTACT_MANAGEMENT"
@@ -24,14 +23,16 @@ export const CORPORATE_ROLES: readonly CorporateRole[] = [
   "CHAIRMAN",
   "CEO",
   "MD",
+  "CEO_MD",
 ];
 
 /** Human-readable role labels. */
 export const ROLE_LABELS: Record<CorporateRole, string> = {
   FOUNDER: "Founder",
   CHAIRMAN: "Chairman",
-  CEO: "CEO & MD",
+  CEO: "Chief Executive Officer",
   MD: "Managing Director",
+  CEO_MD: "CEO & Managing Director",
 };
 
 export function isCorporateRole(value: unknown): value is CorporateRole {
@@ -60,8 +61,7 @@ const ROLE_PERMISSIONS: Record<
   Record<CorporateModule, boolean>
 > = {
   FOUNDER: {
-    EMPLOYMENT: true,
-    PUBLISH: true,
+    EMPLOYMENT_MANAGEMENT: true,
     LEADERSHIP_MANAGEMENT: true,
     COMPANY_MANAGEMENT: true,
     CONTACT_MANAGEMENT: true,
@@ -71,8 +71,7 @@ const ROLE_PERMISSIONS: Record<
     ACTIVITY_LOGS: true,
   },
   CHAIRMAN: {
-    EMPLOYMENT: true,
-    PUBLISH: true,
+    EMPLOYMENT_MANAGEMENT: true,
     LEADERSHIP_MANAGEMENT: true,
     COMPANY_MANAGEMENT: true,
     CONTACT_MANAGEMENT: true,
@@ -82,8 +81,17 @@ const ROLE_PERMISSIONS: Record<
     ACTIVITY_LOGS: true,
   },
   CEO: {
-    EMPLOYMENT: true,
-    PUBLISH: true,
+    EMPLOYMENT_MANAGEMENT: true,
+    LEADERSHIP_MANAGEMENT: true,
+    COMPANY_MANAGEMENT: true,
+    CONTACT_MANAGEMENT: true,
+    BRANDING_MANAGEMENT: false,
+    WEBSITE_MANAGEMENT: true,
+    SETTINGS: false,
+    ACTIVITY_LOGS: true,
+  },
+  CEO_MD: {
+    EMPLOYMENT_MANAGEMENT: true,
     LEADERSHIP_MANAGEMENT: true,
     COMPANY_MANAGEMENT: true,
     CONTACT_MANAGEMENT: true,
@@ -93,8 +101,7 @@ const ROLE_PERMISSIONS: Record<
     ACTIVITY_LOGS: true,
   },
   MD: {
-    EMPLOYMENT: true,
-    PUBLISH: true,
+    EMPLOYMENT_MANAGEMENT: true,
     LEADERSHIP_MANAGEMENT: true,
     COMPANY_MANAGEMENT: true,
     CONTACT_MANAGEMENT: true,

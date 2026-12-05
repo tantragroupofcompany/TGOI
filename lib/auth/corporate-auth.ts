@@ -18,7 +18,7 @@ import type { CorporateRole } from "@/lib/auth/permissions";
  */
 export function verifyAccessCode(presented: string): boolean {
   const expected = process.env[ACCESS_CODE_ENV];
-  if (!expected) {
+  if (!expected || expected === "replace_with_secure_value") {
     return false;
   }
   return safeEqual(presented, expected);
@@ -45,6 +45,7 @@ export async function authenticateCorporateUser(input: {
 }): Promise<
   | {
       ok: true;
+      authenticatedHash: string;
       userId: string;
       name: string;
       role: CorporateRole;
@@ -97,6 +98,7 @@ export async function authenticateCorporateUser(input: {
 
   return {
     ok: true,
+    authenticatedHash: user.passwordHash,
     userId: user.id,
     name: user.name,
     role: user.role,

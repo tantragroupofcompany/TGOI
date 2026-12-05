@@ -1,5 +1,4 @@
-import { EmailLink, PhoneLink } from "@/components/ContactLinks";
-import Link from "next/link";
+﻿import Link from "next/link";
 import type { PublicContact } from "@/lib/content/types";
 import { fallbackContent } from "@/data/fallback-data";
 
@@ -29,11 +28,11 @@ export default function ContactPreview({ contact }: { contact?: PublicContact })
             <dl className="space-y-5 text-sm">
               <div>
                 <dt className="text-xs font-extrabold uppercase tracking-[0.2em] text-slate-500">Email</dt>
-                <dd className="mt-1 text-slate-200"><EmailLink email={c.email} /></dd>
+                <dd className="mt-1 text-slate-200">{c.email || "—"}</dd>
               </div>
               <div>
                 <dt className="text-xs font-extrabold uppercase tracking-[0.2em] text-slate-500">Phone</dt>
-                <dd className="mt-1 text-slate-200"><PhoneLink phone={c.phone} /></dd>
+                <dd className="mt-1 text-slate-200">{c.phone || "—"}</dd>
               </div>
               <div>
                 <dt className="text-xs font-extrabold uppercase tracking-[0.2em] text-slate-500">Head Office</dt>

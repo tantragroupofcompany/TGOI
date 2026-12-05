@@ -1,10 +1,9 @@
+import { allowedModules } from "@/lib/auth/effective";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { recordActivity } from "@/lib/security/activity-log";
 import CorporateHeader from "@/components/corporate/CorporateHeader";
-import { effectivePermission } from "@/lib/auth/guards";
-import { corporateNavItems } from "@/data/corporate-navigation";
 import CorporateSidebar from "@/components/corporate/CorporateSidebar";
 
 export const metadata: Metadata = {
@@ -39,29 +38,17 @@ export default async function CorporateDashboardLayout({
     redirect("/corporate/login");
   }
 
-  const items = (
-    await Promise.all(
-      corporateNavItems.map(async (i) =>
-        !i.module || (await effectivePermission(session.role, i.module))
-          ? i
-          : null,
-      ),
-    )
-  ).filter((i) => i !== null);
   return (
-    <div className="corporate-shell min-h-screen bg-slate-100 text-slate-900">
+    <div className="corporate-workspace min-h-screen">
       <CorporateHeader session={session} />
       <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:flex-row lg:px-8">
-        <aside className="rounded-lg bg-night-900 p-3 text-white lg:w-64 lg:shrink-0">
+        <aside className="lg:w-64 lg:shrink-0">
           <CorporateSidebar
-            name={session.name}
-            role={session.role}
-            items={items}
+            modules={await allowedModules(session.role)}
+            session={{ role: session.role, name: session.name }}
           />
         </aside>
-        <div className="corporate-workspace min-w-0 flex-1 rounded-xl bg-white p-5">
-          {children}
-        </div>
+        <div className="dashboard-content min-w-0 flex-1">{children}</div>
       </div>
     </div>
   );

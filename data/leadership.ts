@@ -36,43 +36,40 @@ export type LeaderProfile = {
 export const founder: LeaderProfile = {
   id: "founder",
   role: "FOUNDER",
-  name: "NILESH JADAV",
+  name: "NILESH J JADAV",
   photo: null,
-  photoAlt:
-    "Professional photo of the Founder of Tantra Group of Industries (placeholder)",
-  biography: "Professional biography awaiting publication.",
+  photoAlt: "",
+  biography: "",
   insightHeading: "Leadership Vision",
   insightStatement: "",
   messageHeading: "Founder Message",
-  message: "Official message awaiting publication.",
+  message: "",
 };
 
 export const chairman: LeaderProfile = {
   id: "chairman",
   role: "CHAIRMAN",
-  name: "NAYNA JADAV",
+  name: "NAYNA J JADAV",
   photo: null,
-  photoAlt:
-    "Professional photo of the Chairman of Tantra Group of Industries (placeholder)",
-  biography: "Professional biography awaiting publication.",
+  photoAlt: "",
+  biography: "",
   insightHeading: "Leadership Philosophy",
   insightStatement: "",
   messageHeading: "Chairman Message",
-  message: "Official message awaiting publication.",
+  message: "",
 };
 
 export const ceoMd: LeaderProfile = {
   id: "ceo-md",
-  role: "CEO & MD",
-  name: "JAYESH JADAV",
+  role: "CEO & MANAGING DIRECTOR",
+  name: "JAYESH J JADAV",
   photo: null,
-  photoAlt:
-    "Professional photo of the CEO & Managing Director of Tantra Group of Industries (placeholder)",
-  biography: "Professional biography awaiting publication.",
+  photoAlt: "",
+  biography: "",
   insightHeading: "Business Strategy",
   insightStatement: "",
   messageHeading: "Leadership Message",
-  message: "Official message awaiting publication.",
+  message: "",
 };
 
 /** Ordered list used to render the /leadership page sections. */

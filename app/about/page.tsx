@@ -1,43 +1,31 @@
-import PageMessage from "@/components/PageMessage";
-import PageHeader from "@/components/PageHeader";
-import About from "@/components/About";
-import VisionMission from "@/components/VisionMission";
-import LeadershipPreview from "@/components/LeadershipPreview";
-import Companies from "@/components/Companies";
+import { publicMetadata } from "@/data/site-meta";
+import { PublicPage, Published } from "@/components/PublicPage";
 import { getSiteContent } from "@/lib/content/site";
+import Directory from "@/components/Directory";
+import LeadershipProfile from "@/components/LeadershipProfile";
 export const dynamic = "force-dynamic";
-export const metadata = {
-  title: "About the group",
-  description: "Corporate identity, business divisions and leadership of TGOI.",
-  alternates: { canonical: "/about" },
-};
-export default async function Page() {
-  const content = await getSiteContent();
+export const metadata = publicMetadata(
+  "/about",
+  "About",
+  "Group identity, business structure and corporate leadership.",
+);
+export default async function About() {
+  const c = await getSiteContent();
   return (
     <>
-      <PageHeader
-        eyebrow="Group profile"
-        title="About the group"
-        description="Corporate identity, business divisions and leadership of TGOI."
-      />
-      <PageMessage slug="about" section="profile">
-        <About />
-      </PageMessage>
-      <Companies companies={content.companies} heading="Group structure" />
-      <LeadershipPreview leaders={content.leaderPreviews} />
-      <PageMessage slug="about" section="purpose">
-        <VisionMission />
-      </PageMessage>
-      <PageMessage slug="about" section="milestones">
-        <section className="portal-panel">
-          <h2>Achievements and expansion</h2>
-          <p>
-            Official milestones and new business activities will be announced as
-            they are confirmed.
-          </p>
-        </section>
-      </PageMessage>
-      <PageMessage slug="about" />
+      <PublicPage label="05 / About" title="About the group">
+        <p>{c.heroIntro}</p>
+        <h2 id="leadership">Corporate leadership</h2>
+        <p>Founder · Chairman · CEO &amp; Managing Director</p>
+        <a href="/corporate/login" className="text-sm underline">
+          Corporate Access
+        </a>
+        <Published section="About" />
+      </PublicPage>
+      {c.leaderProfiles.map((p) => (
+        <LeadershipProfile key={p.id} profile={p} />
+      ))}
+      <Directory companies={c.companies} />
     </>
   );
 }

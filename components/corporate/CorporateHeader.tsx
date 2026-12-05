@@ -14,7 +14,7 @@ export default function CorporateHeader({
   session: CorporateSession;
 }) {
   return (
-    <header className="border-b border-white/10 bg-night-950 text-white">
+    <header className="border-b border-white/10 bg-night-950">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
@@ -22,7 +22,7 @@ export default function CorporateHeader({
           aria-label="TGOI home"
         >
           <Image
-            src="/images/tgoi-logo.webp"
+            src="/logo/official.webp"
             alt="TGOI logo"
             width={168}
             height={42}

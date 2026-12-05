@@ -1,6 +1,6 @@
-import { officialValue } from "@/data/official";
 import "server-only";
 import { cache } from "react";
+import { readPublicBackend } from "@/lib/content/public-read";
 import { getDb, type DbRow } from "@/lib/db";
 import type {
   SiteContent,
@@ -10,7 +10,11 @@ import type {
   PublicContact,
   PublicWebsiteLink,
 } from "@/lib/content/types";
-import { fallbackContent, shortRoleLabel } from "@/data/fallback-data";
+import {
+  fallbackContent,
+  shortRoleLabel,
+  publicContent,
+} from "@/data/fallback-data";
 
 /**
  * Public site-content reader (Phase 4).
@@ -43,33 +47,37 @@ const shortRoleFromKey = (roleKey: string): string => {
 };
 
 export async function readFromDatabase(): Promise<SiteContent> {
-  const handle = await getDb();
+  const handle = getDb();
 
   const leadershipRows = (await handle
     .prepare(
-      "SELECT * FROM leadership_members WHERE is_active = 1 AND id IN ('founder','ceo-md','chairman') ORDER BY display_order ASC, full_name ASC",
+      "SELECT * FROM leadership_members WHERE is_active = 1 ORDER BY display_order ASC, full_name ASC",
     )
     .all()) as DbRow[];
 
-  const leaderProfiles: PublicLeaderProfile[] = leadershipRows.map((row) => ({
-    id: String(row.id),
-    role: String(row.role_label ?? ""),
-    name: officialValue(String(row.full_name ?? "")),
-    photo: row.photo ? String(row.photo) : null,
-    photoAlt: String(row.photo_alt ?? ""),
-    biography: String(row.biography ?? ""),
-    insightHeading: String(row.insight_heading ?? ""),
-    insightStatement: String(row.insight_statement ?? ""),
-    messageHeading: String(row.message_heading ?? ""),
-    message: String(row.message ?? ""),
-  }));
+  const leaderProfiles: PublicLeaderProfile[] = leadershipRows
+    .filter((row) => !String(row.full_name).includes("["))
+    .map((row) => ({
+      id: String(row.id),
+      role: String(row.role_label ?? ""),
+      name: String(row.full_name ?? ""),
+      photo: row.photo ? String(row.photo) : null,
+      photoAlt: String(row.photo_alt ?? ""),
+      biography: String(row.biography ?? ""),
+      insightHeading: String(row.insight_heading ?? ""),
+      insightStatement: String(row.insight_statement ?? ""),
+      messageHeading: String(row.message_heading ?? ""),
+      message: String(row.message ?? ""),
+    }));
 
-  const leaderPreviews: PublicLeaderPreview[] = leadershipRows.map((row) => ({
-    id: String(row.id),
-    role: shortRoleFromKey(String(row.role_key ?? "")),
-    name: officialValue(String(row.full_name ?? "")),
-    introduction: String(row.short_intro ?? ""),
-  }));
+  const leaderPreviews: PublicLeaderPreview[] = leadershipRows
+    .filter((row) => !String(row.full_name).includes("["))
+    .map((row) => ({
+      id: String(row.id),
+      role: shortRoleFromKey(String(row.role_key ?? "")),
+      name: String(row.full_name ?? ""),
+      introduction: String(row.short_intro ?? ""),
+    }));
 
   const companyRows = (await handle
     .prepare(
@@ -84,8 +92,8 @@ export async function readFromDatabase(): Promise<SiteContent> {
     companies.push({
       id: String(row.id),
       name: String(row.name ?? ""),
+      image: String(row.image || ""),
       logo: String(row.logo ?? ""),
-      image: String(row.image ?? ""),
       description: String(
         row.short_description
           ? String(row.short_description)
@@ -106,16 +114,10 @@ export async function readFromDatabase(): Promise<SiteContent> {
     .get()) as DbRow | undefined;
 
   const contact: PublicContact = {
-    email: officialValue(
-      String(contactRow?.email ?? fallbackContent.contact.email),
-    ),
-    phone: officialValue(
-      String(contactRow?.phone ?? fallbackContent.contact.phone),
-    ),
+    email: String(contactRow?.email ?? fallbackContent.contact.email),
+    phone: String(contactRow?.phone ?? fallbackContent.contact.phone),
     address: String(contactRow?.address ?? fallbackContent.contact.address),
-    website: officialValue(
-      String(contactRow?.website ?? fallbackContent.contact.website),
-    ),
+    website: String(contactRow?.website ?? fallbackContent.contact.website),
     officeHours: String(
       contactRow?.office_hours ?? fallbackContent.contact.officeHours,
     ),
@@ -129,6 +131,11 @@ export async function readFromDatabase(): Promise<SiteContent> {
     },
   };
 
+  if (contact.email === "info@tantragroup.com") contact.email = "";
+  if (contact.phone === "+91 90000 00000") contact.phone = "";
+  if (contact.address.includes("Placeholder")) contact.address = "";
+  if (contact.officeHours.includes("Placeholder")) contact.officeHours = "";
+  if (contact.website === "https://www.tantragroup.com") contact.website = "";
   const brandingRow = (await handle
     .prepare("SELECT * FROM branding WHERE id = 1")
     .get()) as DbRow | undefined;
@@ -139,9 +146,13 @@ export async function readFromDatabase(): Promise<SiteContent> {
     )
     .all()) as DbRow[];
 
-  const companyNameById = new Map(companies.map((r) => [r.id, r.name]));
+  const companyNameById = new Map(
+    companyRows.map((r) => [String(r.id), String(r.name ?? "")]),
+  );
   const websiteLinks: PublicWebsiteLink[] = linkRows
-    .filter((r) => !r.company_id || companyNameById.has(String(r.company_id)))
+    .filter(
+      (r) => !r.company_id || companies.some((c) => c.id === r.company_id),
+    )
     .map((row) => {
       const companyId = row.company_id ? String(row.company_id) : null;
       return {
@@ -169,10 +180,9 @@ export async function readFromDatabase(): Promise<SiteContent> {
         brandingRow?.short_name ?? fallbackContent.branding.shortName,
       ),
       tagline: String(brandingRow?.tagline ?? fallbackContent.branding.tagline),
-      logoPath:
-        brandingRow?.logo_path === "/logo/tgoi-logo.svg"
-          ? fallbackContent.branding.logoPath
-          : String(brandingRow?.logo_path ?? fallbackContent.branding.logoPath),
+      logoPath: String(
+        brandingRow?.logo_path ?? fallbackContent.branding.logoPath,
+      ),
       faviconPath: String(
         brandingRow?.favicon_path ?? fallbackContent.branding.faviconPath,
       ),
@@ -201,18 +211,14 @@ export async function readFromDatabase(): Promise<SiteContent> {
   };
 }
 
-export const getSiteContent = cache(async () => {
-  try {
-    return await readFromDatabase();
-  } catch {
-    // Serve approved static company details, never stale CMS records or drafts.
-    return {
-      ...fallbackContent,
-      companies: [],
-      featuredCompanies: [],
-      websiteLinks: [],
-      leaderProfiles: [],
-      leaderPreviews: [],
-    };
-  }
+export const getPublicSite = cache(async () => {
+  const persisted = await readPublicBackend(readFromDatabase);
+  return {
+    content: persisted ?? publicContent,
+    backendAvailable: persisted !== null,
+  };
 });
+
+export async function getSiteContent(): Promise<SiteContent> {
+  return (await getPublicSite()).content;
+}

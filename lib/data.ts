@@ -106,21 +106,26 @@ export const leadership: Leader[] = [
   {
     id: "founder",
     role: "FOUNDER",
-    name: "NILESH JADAV",
+    name: "Founder Name",
     introduction:
       "Guides the group with vision, values, and long-term strategy.",
+
   },
   {
     id: "chairman",
     role: "CHAIRMAN",
-    name: "NAYNA JADAV",
-    introduction: "Leads governance, partnerships, and corporate direction.",
+    name: "Chairman Name",
+    introduction:
+      "Leads governance, partnerships, and corporate direction.",
+
   },
   {
     id: "ceo-md",
     role: "CEO & MD",
-    name: "JAYESH JADAV",
-    introduction: "Drives day-to-day group operations and venture growth.",
+    name: "CEO & Managing Director",
+    introduction:
+      "Drives day-to-day group operations and venture growth.",
+
   },
 ];
 
@@ -134,10 +139,8 @@ export { contact } from "@/data/contact";
 export const navigation = {
   links: [
     { label: "Home", href: "/" },
-    { label: "Company", href: "/company" },
-    { label: "Introduction", href: "/introduction" },
-    { label: "Employment", href: "/employment" },
-    { label: "About", href: "/about" },
+    { label: "Leadership", href: "/leadership" },
+    { label: "Companies", href: "/companies" },
     { label: "Contact", href: "/contact" },
   ],
   corporateAccess: { label: "Corporate Access", href: "/corporate/login" },

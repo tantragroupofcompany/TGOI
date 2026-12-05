@@ -1,5 +1,6 @@
 import "server-only";
-import { getDb } from "@/lib/db";
+import { randomUUID } from "node:crypto";
+import { getDb, isMemoryDb } from "@/lib/db";
 
 /**
  * Secure activity log (Phase 4).
@@ -11,7 +12,6 @@ import { getDb } from "@/lib/db";
  */
 
 export type ActivityAction =
-  | "PORTAL_UPDATED"
   | "LOGIN_SUCCESS"
   | "LOGIN_FAILED"
   | "LOGOUT"
@@ -28,7 +28,8 @@ export type ActivityAction =
   | "WEBSITE_LINK_CREATED"
   | "WEBSITE_LINK_UPDATED"
   | "WEBSITE_LINK_DELETED"
-  | "IMAGE_UPLOADED";
+  | "IMAGE_UPLOADED"
+  | "IMAGE_DELETED";
 
 export interface ActivityEntry {
   id: string;
@@ -62,7 +63,7 @@ export async function recordActivity(
   context: ActivityContext = {},
 ): Promise<void> {
   const entry: ActivityEntry = {
-    id: crypto.randomUUID(),
+    id: randomUUID(),
     timestamp: Date.now(),
     action,
     userId,
@@ -83,8 +84,8 @@ export async function recordActivity(
 
   // Persist to the database when possible. Never let logging break a flow.
   try {
-    {
-      const handle = await getDb();
+    if (!isMemoryDb()) {
+      const handle = getDb();
       await handle
         .prepare(
           `INSERT INTO activity_logs (id, timestamp, action, user_id, user_name, role, module, target, status, meta)
@@ -133,8 +134,8 @@ function sanitizeMeta(
 /** Read the most recent events (newest first). Reads DB when persisted. */
 export async function getActivityLog(limit = 100): Promise<ActivityEntry[]> {
   try {
-    {
-      const handle = await getDb();
+    if (!isMemoryDb()) {
+      const handle = getDb();
       const rows = (await handle
         .prepare("SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT ?")
         .all(Math.max(1, Math.min(limit, 500)))) as Array<

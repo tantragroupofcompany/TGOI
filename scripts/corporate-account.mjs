@@ -1,74 +1,81 @@
-// Run only from a trusted operator shell after the application schema exists.
-import { createClient } from "@libsql/client";
-import bcrypt from "bcryptjs";
+// Operator-only. Pipe a password from a secret manager to stdin.
+// node scripts/corporate-account.mjs create email username ROLE "Display name"
+// node scripts/corporate-account.mjs reset email (after offline identity verification)
+import { operatorDb } from "./operator-db.mjs";
 import { randomUUID } from "node:crypto";
-const accounts = {
-  FOUNDER: ["founder_2026", "NILESH JADAV"],
-  CEO: ["ceo_2026", "JAYESH JADAV"],
-  CHAIRMAN: ["chairman_2026", "NAYNA JADAV"],
-};
-const mode = process.argv[2],
-  role = process.argv[3],
-  pw = process.env.TEMPORARY_PASSWORD;
+import { readFileSync } from "node:fs";
+import bcrypt from "bcryptjs";
+const [operation, email, username, role, name] = process.argv.slice(2);
 if (
-  !["bootstrap", "reset"].includes(mode) ||
-  !Object.hasOwn(accounts, role) ||
-  !pw ||
-  pw.length < 8 ||
-  Buffer.byteLength(pw) > 72 ||
-  !process.env.DATABASE_URL
+  !["create", "reset"].includes(operation) ||
+  (operation === "create" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || "")) ||
+  !email ||
+  process.stdin.isTTY
 )
-  throw Error(
-    "Specify bootstrap/reset, role, DATABASE_URL and TEMPORARY_PASSWORD via trusted environment.",
-  );
-const db = createClient({
-  url: process.env.DATABASE_URL,
-  authToken: process.env.DATABASE_AUTH_TOKEN,
-});
-const [username, name] = accounts[role],
-  hash = await bcrypt.hash(pw, 12),
-  tx = await db.transaction("write");
+  throw Error("Supply operation, email and password via private stdin.");
+const password = readFileSync(0, "utf8").replace(/\r?\n$/, "");
+if (password.length < 14 || Buffer.byteLength(password) > 72)
+  throw Error("Use at least 14 characters and at most 72 bytes.");
+const path = (process.env.DATABASE_URL || "data/tgoi.db").replace(/^file:/, "");
+const db = await operatorDb(path);
+const hash = await bcrypt.hash(password, 12);
+await db.exec("BEGIN IMMEDIATE");
+const now = Date.now();
 try {
-  const match = (
-    await tx.execute({
-      sql: "SELECT id FROM corporate_users WHERE username=? AND role=?",
-      args: [username, role],
-    })
-  ).rows[0];
-  if ((mode === "reset") !== !!match)
-    throw Error("Account state does not match requested operation.");
-  const id = match?.id || randomUUID(),
-    now = Date.now();
-  if (mode === "reset") {
-    const approval = await tx.execute({
-      sql: "DELETE FROM settings WHERE key=? AND CAST(value AS INTEGER)>?",
-      args: ["resetApproval:" + id, now],
-    });
-    if (approval.rowsAffected !== 1)
-      throw Error("A current Founder reset approval is required.");
+  let id;
+  if (operation === "create") {
+    if (
+      !["FOUNDER", "CHAIRMAN", "CEO_MD", "CEO", "MD"].includes(role) ||
+      !name?.trim() ||
+      !/^\w[\w.-]{1,63}$/.test(username)
+    )
+      throw Error("Invalid account fields.");
+    id = randomUUID();
+    await db
+      .prepare(
+        "INSERT INTO corporate_users(id,name,email,username,password_hash,role,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
+      )
+      .run(
+        id,
+        name,
+        email.toLowerCase(),
+        username.toLowerCase(),
+        hash,
+        role,
+        now,
+        now,
+      );
+  } else {
+    const account = await db
+      .prepare(
+        "SELECT id FROM corporate_users WHERE (lower(email)=? OR lower(username)=?) AND is_active=1",
+      )
+      .get(email.toLowerCase(), email.toLowerCase());
+    if (!account) throw Error("No active account.");
+    id = account.id;
+    await db
+      .prepare(
+        "UPDATE corporate_users SET password_hash=?,updated_at=? WHERE id=?",
+      )
+      .run(hash, now, id);
+    await db.prepare("DELETE FROM corporate_sessions WHERE user_id=?").run(id);
   }
-  if (mode === "bootstrap")
-    await tx.execute({
-      sql: "INSERT INTO corporate_users (id,name,username,password_hash,role,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
-      args: [id, name, username, hash, role, now, now],
-    });
-  else
-    await tx.execute({
-      sql: "UPDATE corporate_users SET password_hash=?,updated_at=? WHERE id=?",
-      args: [hash, now, id],
-    });
-  await tx.execute({
-    sql: "INSERT OR IGNORE INTO password_rotation VALUES (?)",
-    args: [id],
-  });
-  await tx.execute({ sql: "DELETE FROM sessions WHERE user_id=?", args: [id] });
-  await tx.execute({
-    sql: "INSERT INTO activity_logs(id,timestamp,action,user_id) VALUES (?,?,?,?)",
-    args: [randomUUID(), now, "ACCOUNT_" + mode.toUpperCase(), id],
-  });
-  await tx.commit();
-  console.log("Account updated. Password change required.");
+  await db
+    .prepare(
+      "INSERT INTO activity_logs(id,timestamp,action,module,target,status) VALUES(?,?,?,?,?,?)",
+    )
+    .run(
+      randomUUID(),
+      now,
+      "ACCOUNT_" + operation.toUpperCase(),
+      "SECURITY",
+      id,
+      "SUCCESS",
+    );
+  await db.exec("COMMIT");
+} catch (e) {
+  await db.exec("ROLLBACK");
+  throw e;
 } finally {
-  tx.close();
-  db.close();
+  await db.close();
 }

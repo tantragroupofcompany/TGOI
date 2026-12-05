@@ -1,11 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  guardModule,
-  actorOf,
-  ok,
-  fail,
-  handleAction,
-} from "@/lib/api/helpers";
+import { guardModule, actorOf, ok, fail, handleAction } from "@/lib/api/helpers";
 import { updateCompany, deleteCompany } from "@/lib/content/store";
 
 export const runtime = "nodejs";
@@ -19,15 +13,9 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
   const guarded = await guardModule("COMPANY_MANAGEMENT");
   if (guarded.response) return guarded.response;
 
-  const publish = await guardModule("PUBLISH");
-  if (publish.response) return publish.response;
   return handleAction(async () => {
     const body: unknown = await req.json().catch(() => null);
-    const updated = await updateCompany(
-      getId(req),
-      body,
-      actorOf(guarded.session),
-    );
+    const updated = await updateCompany(getId(req), body, actorOf(guarded.session));
     if (!updated) return fail("Company not found.", 404);
     return ok(updated);
   });
@@ -42,8 +30,6 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
   const guarded = await guardModule("COMPANY_MANAGEMENT");
   if (guarded.response) return guarded.response;
 
-  const publish = await guardModule("PUBLISH");
-  if (publish.response) return publish.response;
   return handleAction(async () => {
     const params = req.nextUrl.searchParams;
     if (params.get("confirm") !== "true") {

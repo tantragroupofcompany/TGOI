@@ -1,5 +1,3 @@
-import { executiveAccount } from "./executives";
-import { officialValue } from "@/data/official";
 import "server-only";
 import type { CorporateRole } from "@/lib/auth/permissions";
 import { getDb, type DbRow } from "@/lib/db";
@@ -26,9 +24,9 @@ export interface CorporateUser {
 }
 
 /** Whether a production database connection or SQLite store is available. */
-export async function isDatabaseConfigured(): Promise<boolean> {
+export function isDatabaseConfigured(): boolean {
   try {
-    await getDb();
+    getDb();
     return true;
   } catch {
     return false;
@@ -43,7 +41,7 @@ export async function getUserForLogin(
   identifier: string,
 ): Promise<CorporateUser | null> {
   try {
-    const handle = await getDb();
+    const handle = getDb();
     const normalized = identifier.trim().toLowerCase();
     const row = (await handle
       .prepare(
@@ -51,11 +49,11 @@ export async function getUserForLogin(
       )
       .get(normalized, normalized)) as DbRow | undefined;
 
-    if (!row || !executiveAccount(row.username, row.role)) return null;
+    if (!row) return null;
 
     return {
       id: String(row.id),
-      name: officialValue(String(row.name ?? "")),
+      name: String(row.name ?? ""),
       email: String(row.email ?? ""),
       username: String(row.username ?? ""),
       passwordHash: String(row.password_hash ?? ""),
@@ -76,7 +74,7 @@ export async function updateLastLogin(
   timestamp: number,
 ): Promise<void> {
   try {
-    const handle = await getDb();
+    const handle = getDb();
     await handle
       .prepare(
         "UPDATE corporate_users SET last_login_at = ?, updated_at = ? WHERE id = ?",

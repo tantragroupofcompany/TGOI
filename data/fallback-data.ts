@@ -45,13 +45,12 @@ const toPublicCompany = (c: Company): PublicCompany => ({
   featured: c.featured,
 });
 
-const leadershipPreviews: PublicLeaderPreview[] = previewLeadership.map(
-  (l, index) => ({
-    id: l.id,
-    role: l.role,
-    name: l.name,
-    introduction: l.introduction,
-    ...(index >= 0 ? {} : {}),
+const leadershipPreviews: PublicLeaderPreview[] = staticProfiles.map(
+  (profile) => ({
+    id: profile.id,
+    role: shortRole(profile.role),
+    name: profile.name,
+    introduction: "",
   }),
 );
 
@@ -60,8 +59,8 @@ export const fallbackContent: SiteContent = {
     companyName: company.name,
     shortName: company.shortName,
     tagline: company.tagline,
-    logoPath: "/images/tgoi-logo.webp",
-    faviconPath: "/icon.png",
+    logoPath: "/logo/tgoi-logo.svg",
+    faviconPath: "/icon.svg",
   },
   settings: {
     websiteName: company.name,
@@ -115,16 +114,35 @@ export const fallbackContent: SiteContent = {
     notice: staticContact.notice,
     social: { instagram: "", facebook: "", linkedin: "", youtube: "" },
   },
-  websiteLinks: staticCompanies
-    .filter((c) => c.website)
-    .map((c) => ({
-      id: `${c.id}-website`,
-      companyId: c.id,
-      companyName: c.name,
-      url: c.website,
-      label: `VISIT ${c.name}`,
-      isActive: true,
-    })),
+  websiteLinks: staticCompanies.map((c) => ({
+    id: `${c.id}-website`,
+    companyId: c.id,
+    companyName: c.name,
+    url: c.website,
+    label: `VISIT ${c.name}`,
+    isActive: true,
+  })),
+};
+
+// Names already published by the version-2 SQLite seed. Do not invent links
+// or business details for divisions without approved public material.
+export const publicContent: SiteContent = {
+  ...fallbackContent,
+  companies: [
+    ...fallbackContent.companies,
+    ...["APPTANTRA", "PROJECTTANTRA", "Future Business Ventures"].map(
+      (name): PublicCompany => ({
+        id: name.toLowerCase().replaceAll(" ", "-"),
+        name,
+        logo: "",
+        description: "More information coming soon.",
+        category: "Business division",
+        website: "",
+        status: "COMING_SOON",
+        featured: false,
+      }),
+    ),
+  ],
 };
 
 /** Convenience roles for seeding the database from the fallback snapshot. */

@@ -1,3 +1,4 @@
+import { backendEnabled } from "@/lib/backend-mode";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Image from "next/image";
@@ -23,6 +24,7 @@ export const metadata: Metadata = {
  * registration, no self-signup, and no demo credentials.
  */
 export default async function CorporateLoginPage() {
+  const enabled = backendEnabled();
   const session = await getSession();
   if (session) {
     redirect("/corporate/dashboard");
@@ -51,7 +53,7 @@ export default async function CorporateLoginPage() {
           aria-label="TGOI — Tantra Group of Industries home"
         >
           <Image
-            src="/images/tgoi-logo.webp"
+            src="/logo/official.webp"
             alt="TGOI logo"
             width={168}
             height={42}
@@ -68,18 +70,23 @@ export default async function CorporateLoginPage() {
             Corporate Access
           </p>
           <p className="mt-2 text-sm text-slate-400">
-            Authorized leadership only · View credentials are managed internally
+            Authorized leadership only
           </p>
         </div>
 
         <div className="mt-10 w-full">
-          <CorporateLoginForm />
+          {enabled ? (
+            <CorporateLoginForm />
+          ) : (
+            <p className="mx-auto max-w-md text-center">
+              Corporate sign-in and editing are currently unavailable.
+            </p>
+          )}
         </div>
 
         <p className="mt-10 max-w-md text-center text-xs leading-relaxed text-slate-500">
           This system is restricted to authorized Tantra Group of Industries
-          leadership. All access attempts are securely logged. Public visitors
-          remain view-only on the public website.
+          leadership. Public visitors remain view-only on the public website.
         </p>
         <Link
           href="/"

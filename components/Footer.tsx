@@ -1,5 +1,4 @@
-import { EmailLink, PhoneLink } from "@/components/ContactLinks";
-import { navigation } from "@/lib/data";
+﻿import { sections } from "@/data/sections";
 import Link from "next/link";
 import { getSiteContent } from "@/lib/content/site";
 
@@ -15,9 +14,13 @@ export default async function Footer() {
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={branding.logoPath}
+                src={
+                  branding.logoPath === "/logo/tgoi-logo.svg"
+                    ? "/logo/official.webp"
+                    : branding.logoPath
+                }
                 alt={`${branding.companyName} logo`}
-                className="h-10 w-auto rounded"
+                className="h-12 w-auto object-contain"
               />
               <div>
                 <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-white">
@@ -39,9 +42,9 @@ export default async function Footer() {
               Company
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
-              {navigation.links.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href}>{link.label}</Link>
+              {sections.map((s) => (
+                <li key={s.href}>
+                  <Link href={s.href}>{s.label}</Link>
                 </li>
               ))}
             </ul>
@@ -79,8 +82,8 @@ export default async function Footer() {
             © {year} {branding.companyName}. All rights reserved.
           </p>
           <p>
-            <EmailLink email={contact.email} />
-            {contact.phone && <> · <PhoneLink phone={contact.phone} /></>}
+            {contact.email}
+            {contact.phone ? ` · ${contact.phone}` : ""}
           </p>
         </div>
       </div>

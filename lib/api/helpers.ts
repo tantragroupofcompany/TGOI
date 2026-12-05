@@ -40,12 +40,13 @@ export function handleAction(
   fn: () => Promise<NextResponse>,
 ): Promise<NextResponse> {
   return fn().catch((err: unknown) => {
+    if (err && typeof err === "object" && "code" in err)
+      return fail("The operation could not be completed.", 500);
     const message = err instanceof Error ? err.message : "";
     // Validation/store errors surface as 400; anything unexpected is generic.
-    return err instanceof Error &&
-      err.constructor === Error &&
-      !/sql|database|token|credential|https?:/i.test(message)
-      ? fail(message, 400)
-      : fail("Could not complete the operation.", 500);
+    return fail(
+      message || "An unexpected error occurred.",
+      message ? 400 : 500,
+    );
   });
 }

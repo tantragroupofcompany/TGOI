@@ -27,7 +27,7 @@ export default function ContactCard({
       <h3 className="mt-4 text-xs font-bold uppercase tracking-widest text-gold-700">
         {label}
       </h3>
-      <p className="mt-2 text-base font-semibold max-w-full [overflow-wrap:anywhere] text-night-900">
+      <p className="mt-2 text-base font-semibold break-words text-night-900">
         {value}
       </p>
       {note && <p className="mt-2 text-xs text-slate-500">{note}</p>}
@@ -35,7 +35,7 @@ export default function ContactCard({
   );
 
   const classes =
-    "flex h-full min-w-0 w-full flex-col items-start rounded-xl border border-slate-200 bg-slate-50/60 p-7 transition hover:border-gold-400 hover:bg-white hover:shadow-lg";
+    "flex h-full flex-col items-start rounded-xl border border-slate-200 bg-slate-50/60 p-7 transition hover:border-gold-400 hover:bg-white hover:shadow-lg";
 
   return (
     <div className="flex h-full">
