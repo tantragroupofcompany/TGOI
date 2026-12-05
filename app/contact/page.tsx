@@ -21,33 +21,58 @@ export default async function Contact() {
       <p>Send a business or general enquiry to the corporate team.</p>
       <div className="contact-grid">
         {[
-          ["Official email", c.email, "mailto:" + c.email, "✉"],
-          ["Official phone", c.phone, contactPhoneHref(c.phone), "☎"],
+          [
+            "Official email",
+            c.email,
+            "mailto:" + c.email,
+            "M3 5h18v14H3z M3 6l9 7 9-7",
+          ],
+          [
+            "Official phone",
+            c.phone,
+            contactPhoneHref(c.phone),
+            "M6 3h3l2 5-2 2a14 14 0 0 0 5 5l2-2 5 2v3c0 2-2 3-4 2A23 23 0 0 1 4 7C3 5 4 3 6 3z",
+          ],
           [
             "WhatsApp contact",
             c.phone,
             "https://wa.me/" + contactPhoneHref(c.phone).replace(/\D/g, ""),
-            "↗",
+            "M21 11a9 9 0 0 1-13 8l-5 2 1-5a9 9 0 1 1 17-5z M8 11h8",
           ],
-          ["Registered office", c.address, "", "⌖"],
+          [
+            "Registered office",
+            c.address,
+            "",
+            "M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0z M14 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0z",
+          ],
           [
             "Official website",
             c.website?.replace(/^https?:\/\//, ""),
             c.website,
-            "◎",
+            "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0z M3 12h18 M12 3q7 9 0 18-7-9 0-18z",
           ],
           [
             "Google Maps",
             c.address && "Get directions",
             "https://www.google.com/maps/dir/?api=1&destination=" +
               encodeURIComponent(c.address),
-            "➜",
+            "M12 2l10 10-10 10L2 12z M8 15v-4h8m-3-3 3 3-3 3",
           ],
         ]
           .filter(([, value]) => value)
           .map(([label, value, href, icon]) => (
             <article key={label}>
-              <span aria-hidden="true">{icon}</span>
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              >
+                <path d={icon} />
+              </svg>
               <h2>{label}</h2>
               {href ? <a href={href}>{value}</a> : <address>{value}</address>}
             </article>

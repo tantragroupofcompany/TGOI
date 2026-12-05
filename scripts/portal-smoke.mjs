@@ -139,6 +139,21 @@ try {
         body: JSON.stringify(body),
       });
     assert.equal((await login({ ...creds, password: "invalid" })).status, 401);
+    for (let i = 1; i < 5; i++)
+      assert.equal(
+        (await login({ ...creds, password: "invalid" })).status,
+        401,
+      );
+    assert.equal(
+      (await login({ ...creds, identifier: "director@example.invalid" }))
+        .status,
+      401,
+    );
+    await db
+      .prepare(
+        "UPDATE submission_limits SET start=0 WHERE bucket LIKE 'executive:%'",
+      )
+      .run();
     const good = await login(creds);
     assert.equal(good.status, 200);
     let cookie = good.headers.get("set-cookie").split(";")[0];
@@ -259,6 +274,69 @@ try {
   cookie = accounts.CEO_MD;
   const roleApi = (role, path, method, body) =>
     api(path, method, body, accounts[role]);
+  const founderCreated = await roleApi("FOUNDER", "companies", "POST", {
+    name: "Founder draft",
+    status: "LIVE",
+    isActive: false,
+  });
+  assert.equal(founderCreated.status, 200);
+  const founderDraft = (await founderCreated.json()).data;
+  assert.equal(
+    (
+      await roleApi("CHAIRMAN", "companies/" + founderDraft.id, "PATCH", {
+        name: "Chairman update",
+      })
+    ).status,
+    200,
+  );
+  const linkBody = {
+    companyId: "shoptantra",
+    url: "https://example.invalid/",
+    label: "Fixture",
+    isActive: true,
+  };
+  assert.equal(
+    (
+      await roleApi("CEO_MD", "websites", "POST", {
+        ...linkBody,
+        confirmProtected: true,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await roleApi("FOUNDER", "websites", "POST", linkBody)).status,
+    400,
+  );
+  const link = await roleApi("FOUNDER", "websites", "POST", {
+    ...linkBody,
+    confirmProtected: true,
+  });
+  assert.equal(link.status, 200);
+  const linkId = (await link.json()).data.id;
+  assert.equal(
+    (
+      await roleApi("CEO_MD", "websites/" + linkId, "PATCH", {
+        ...linkBody,
+        companyId: "",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await roleApi("FOUNDER", "websites/" + linkId, "PATCH", {
+        ...linkBody,
+        confirmProtected: true,
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await roleApi("CEO_MD", "websites/" + linkId + "?confirm=true", "DELETE"))
+      .status,
+    400,
+  );
   const draftResponse = await roleApi("CEO_MD", "companies", "POST", {
     name: "Review fixture",
     status: "LIVE",
@@ -433,14 +511,54 @@ try {
       (h) => h.action === "COMPANY_ARCHIVED",
     ),
   );
+  const protectedPath = "companies/shoptantra";
+  assert.equal(
+    (
+      await api(
+        protectedPath,
+        "PATCH",
+        { category: "Protected edit" },
+        accounts.FOUNDER,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await api(
+        protectedPath,
+        "PATCH",
+        { category: "Protected edit", confirmProtected: "shoptantra" },
+        accounts.CEO_MD,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await api(
+        protectedPath,
+        "PATCH",
+        { category: "Protected edit", confirmProtected: "shoptantra" },
+        accounts.FOUNDER,
+      )
+    ).status,
+    200,
+  );
   for (const patch of [
     { isActive: false },
     { status: "INACTIVE" },
     { name: "Renamed" },
   ])
     assert.equal(
-      (await api("companies/shoptantra", "PATCH", patch, accounts.FOUNDER))
-        .status,
+      (
+        await api(
+          "companies/shoptantra",
+          "PATCH",
+          { ...patch, confirmProtected: "shoptantra" },
+          accounts.FOUNDER,
+        )
+      ).status,
       400,
     );
   assert.equal(

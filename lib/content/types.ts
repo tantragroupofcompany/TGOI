@@ -37,6 +37,7 @@ export interface LeadershipRecord {
 }
 
 export interface CompanyRecord {
+  readonly systemProtected: boolean;
   legalName: string;
   contactEmail: string;
   contactNumber: string;

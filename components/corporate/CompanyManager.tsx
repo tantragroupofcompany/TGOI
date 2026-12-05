@@ -134,6 +134,13 @@ export default function CompanyManager({
   };
 
   async function save() {
+    if (
+      protectedProfile &&
+      !window.confirm(
+        "Authorize this change to the protected ShopTantra profile?",
+      )
+    )
+      return;
     setBusy(true);
     setError(null);
     setSuccess(null);
@@ -145,7 +152,10 @@ export default function CompanyManager({
       const res = await fetch(url, {
         method: isCreate ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form }),
+        body: JSON.stringify({
+          ...form,
+          confirmProtected: protectedProfile ? editingId : undefined,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -214,6 +224,12 @@ export default function CompanyManager({
     setBusy(true);
     setError(null);
     try {
+      if (
+        operation !== "history" &&
+        r.systemProtected &&
+        !window.confirm("Authorize this protected ShopTantra revision?")
+      )
+        return;
       const response = await fetch(
         "/api/corporate/companies/" + r.id,
         operation === "history"
@@ -221,7 +237,11 @@ export default function CompanyManager({
           : {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ operation, revision: r.revision }),
+              body: JSON.stringify({
+                operation,
+                revision: r.revision,
+                confirmProtected: r.systemProtected ? r.id : undefined,
+              }),
             },
       );
       const data = await response.json();
@@ -236,10 +256,7 @@ export default function CompanyManager({
   }
   const list = (records ?? []).filter((r) => !approvals || !!r.proposal);
   const editing = list.find((r) => r.id === editingId);
-  const protectedProfile =
-    !!editing &&
-    (editing.id.toLowerCase() === "shoptantra" ||
-      editing.name.trim().toLowerCase() === "shoptantra");
+  const protectedProfile = editing?.systemProtected === true;
   const formOpen = creating || editingId !== null;
   return (
     <div className="space-y-6">
@@ -446,7 +463,9 @@ export default function CompanyManager({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    disabled={r.archived}
+                    disabled={
+                      r.archived || (r.systemProtected && role !== "FOUNDER")
+                    }
                     onClick={() => startEdit(r)}
                     className="rounded-md border border-white/15 px-4 py-2 text-xs font-bold tracking-wide text-slate-300 transition hover:border-gold-400 hover:text-gold-300"
                   >

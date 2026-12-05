@@ -26,3 +26,24 @@ export async function resetAttempts(ip: string) {
     .prepare("DELETE FROM submission_limits WHERE bucket=?")
     .run(key(ip));
 }
+
+// Reserve before bcrypt so simultaneous requests share one account budget,
+// regardless of network address or whether the user supplied email or username.
+export async function reserveAccountAttempt(id: string) {
+  const now = Date.now(),
+    cutoff = now - 900000;
+  const result = await getDb()
+    .prepare(
+      `INSERT INTO submission_limits(bucket,start,count) VALUES(?,?,1)
+ ON CONFLICT(bucket) DO UPDATE SET count=CASE WHEN submission_limits.start<=? THEN 1 ELSE submission_limits.count+1 END,
+ start=CASE WHEN submission_limits.start<=? THEN excluded.start ELSE submission_limits.start END
+ WHERE submission_limits.start<=? OR submission_limits.count<5`,
+    )
+    .run("executive:" + id, now, cutoff, cutoff, cutoff);
+  return result.changes === 1;
+}
+export async function clearAccountAttempts(id: string) {
+  await getDb()
+    .prepare("DELETE FROM submission_limits WHERE bucket=?")
+    .run("executive:" + id);
+}

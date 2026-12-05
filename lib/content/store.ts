@@ -205,6 +205,9 @@ export async function deleteLeadership(
 function mapCompanyRow(row: DbRow): CompanyRecord {
   return {
     id: String(row.id),
+    systemProtected:
+      String(row.id).toLowerCase() === "shoptantra" ||
+      String(row.name).trim().toLowerCase() === "shoptantra",
     legalName: String(row.legal_name ?? ""),
     contactEmail: String(row.contact_email ?? ""),
     contactNumber: String(row.contact_number ?? ""),
@@ -384,6 +387,13 @@ export async function updateCompany(id: string, input: unknown, actor: Actor) {
   return loggedCompanyWrite(actor, action, id, async () => {
     const r = await lockCompany(id);
     if (!r) throw Error("Company not found.");
+    if (
+      r.systemProtected &&
+      (actor.role !== "FOUNDER" ||
+        !("confirmProtected" in input) ||
+        input.confirmProtected !== id)
+    )
+      throw Error("Explicit Founder confirmation required for ShopTantra.");
     if (op === "edit") {
       const data = validateProfile({ ...r, ...(input as object) }, r);
       if (canApprove(actor)) await saveProfile(id, data);

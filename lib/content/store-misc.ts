@@ -19,6 +19,28 @@ import {
 } from "@/lib/security/activity-log";
 import type { Actor } from "@/lib/content/store";
 
+async function guardLinkedCompany(
+  id: unknown,
+  actor: Actor,
+  confirmation: unknown,
+) {
+  if (!id) return;
+  const row = await getDb()
+    .prepare(
+      "SELECT id FROM companies WHERE id=? AND (lower(id)='shoptantra' OR lower(trim(name))='shoptantra')",
+    )
+    .get(String(id));
+  if (row && (actor.role !== "FOUNDER" || confirmation !== true))
+    throw Error("Protected website link requires Founder confirmation.");
+}
+function confirmed(input: unknown) {
+  return (
+    !!input &&
+    typeof input === "object" &&
+    "confirmProtected" in input &&
+    input.confirmProtected === true
+  );
+}
 async function log(
   action: ActivityAction,
   actor: Actor,
@@ -84,6 +106,7 @@ export async function createWebsiteLink(
   const d = validated.data;
 
   const handle = getDb();
+  await guardLinkedCompany(d.companyId, actor, confirmed(input));
   const id = randomUUID();
   const ts = now();
   await handle
@@ -126,11 +149,12 @@ export async function updateWebsiteLink(
     .prepare("SELECT * FROM website_links WHERE id = ?")
     .get(id)) as DbRow | undefined;
   if (!existing) return null;
-
-  await handle
+  await guardLinkedCompany(existing.company_id, actor, confirmed(input));
+  await guardLinkedCompany(d.companyId, actor, confirmed(input));
+  const changed = await handle
     .prepare(
       `UPDATE website_links SET company_id = ?, url = ?, label = ?, display_order = ?, is_active = ?, updated_at = ?
-       WHERE id = ?`,
+       WHERE id = ? AND COALESCE(company_id,'')=?`,
     )
     .run(
       d.companyId || null,
@@ -140,7 +164,9 @@ export async function updateWebsiteLink(
       d.isActive ? 1 : 0,
       now(),
       id,
+      String(existing.company_id || ""),
     );
+  if (!changed.changes) throw Error("Link changed; reload before saving.");
   const updated = await getWebsiteLink(id);
   await log(
     "WEBSITE_LINK_UPDATED",
@@ -160,7 +186,13 @@ export async function deleteWebsiteLink(
     .prepare("SELECT * FROM website_links WHERE id = ?")
     .get(id)) as DbRow | undefined;
   if (!existing) return false;
-  await handle.prepare("DELETE FROM website_links WHERE id = ?").run(id);
+  await guardLinkedCompany(existing.company_id, actor, true);
+  const removed = await handle
+    .prepare(
+      "DELETE FROM website_links WHERE id = ? AND COALESCE(company_id,'')=?",
+    )
+    .run(id, String(existing.company_id || ""));
+  if (!removed.changes) throw Error("Link changed; reload before deleting.");
   await log(
     "WEBSITE_LINK_DELETED",
     actor,

@@ -3,7 +3,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { sections } from "@/data/sections";
+const primaryLinks = [
+  { href: "/", label: "Home" },
+  { href: "/leadership", label: "Leadership" },
+  { href: "/company", label: "Companies" },
+  { href: "/contact", label: "Contact" },
+  { href: "/corporate/login", label: "Corporate Access" },
+];
 export default function Navbar({
   companyName,
   logoPath,
@@ -43,9 +49,12 @@ export default function Navbar({
           Menu ☰
         </button>
         <div className={"navlinks " + (open ? "opened" : "")}>
-          {sections.map((s) => (
+          {primaryLinks.map((s) => (
             <Link
               key={s.href}
+              className={
+                s.href === "/corporate/login" ? "nav-access" : undefined
+              }
               aria-current={path === s.href ? "page" : undefined}
               onClick={() => setOpen(false)}
               href={s.href}
