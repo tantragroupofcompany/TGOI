@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function GET(): Promise<NextResponse> {
   const guarded = await guardModule("COMPANY_MANAGEMENT");
   if (guarded.response) return guarded.response;
-  return ok(await listCompanies());
+  return handleAction(async () => ok(await listCompanies()));
 }
 
 /** POST /api/corporate/companies â€” create a company. */

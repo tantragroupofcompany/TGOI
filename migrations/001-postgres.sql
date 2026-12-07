@@ -11,6 +11,8 @@ CREATE TABLE corporate_users (
   updated_at BIGINT NOT NULL
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS executive_active_role ON corporate_users(role) WHERE is_active=1 AND role IN ('FOUNDER','CEO_MD','CHAIRMAN');
+
 CREATE TABLE editorial (
  id TEXT PRIMARY KEY, section TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, image TEXT NOT NULL DEFAULT '',
  published BIGINT NOT NULL DEFAULT 0, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL

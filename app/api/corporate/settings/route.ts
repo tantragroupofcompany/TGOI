@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function GET(): Promise<NextResponse> {
   const guarded = await guardModule("SETTINGS");
   if (guarded.response) return guarded.response;
-  return ok(await getSettings());
+  return handleAction(async () => ok(await getSettings()));
 }
 
 /**

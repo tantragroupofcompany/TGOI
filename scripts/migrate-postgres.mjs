@@ -3,13 +3,15 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
 import assert from "node:assert/strict";
+import { operatorTarget } from "./operator-target.mjs";
+const target=operatorTarget();
 const path = process.argv[2];
 if (!path || !/^postgres(?:ql)?:\/\//.test(process.env.DATABASE_URL || ""))
   throw Error(
     "Supply a SQLite snapshot path and PostgreSQL DATABASE_URL via secure environment.",
   );
 const src = new DatabaseSync(path, { readOnly: true });
-const pg = new Client({ connectionString: process.env.DATABASE_URL });
+const pg = new Client({ connectionString: target });
 const schema = readFileSync(
   new URL("../migrations/001-postgres.sql", import.meta.url),
   "utf8",
@@ -27,7 +29,7 @@ try {
   );
   assert.equal(src.prepare("PRAGMA foreign_key_check").all().length, 0);
   const version = src.prepare("PRAGMA user_version").get().user_version;
-  assert.ok([4, 5].includes(version), "Expected a verified v4 or v5 snapshot");
+  assert.ok([4, 5, 6].includes(version), "Expected a verified v4–v6 snapshot");
   const governance = readFileSync(
     new URL("../migrations/003-company-governance.sql", import.meta.url),
     "utf8",
@@ -48,7 +50,11 @@ try {
   await pg.query("SET LOCAL search_path TO public");
   // Plain CREATE (no IF NOT EXISTS) makes collisions fail without changing pre-existing objects.
   await pg.query(schema);
-  if (version === 5) await pg.query(governance);
+  // Legacy images are loaded after the verified row import. Install the guards
+  // after copying rows, before commit; never disable triggers on a live store.
+  const parts = governance.split("-- end governance columns (offline importer boundary)");
+  assert.equal(parts.length, 2);
+  if (version >= 5) await pg.query(parts[0]);
   for (const t of tables) {
     const cols = src
       .prepare("pragma table_info(" + quote(t) + ")")
@@ -99,7 +105,7 @@ try {
       throw Error("Record count mismatch");
     console.log(t + ": " + n + " verified");
   }
-  if (version === 4) await pg.query(governance);
+  await pg.query(version === 4 ? governance : parts[1]);
   await pg.query("COMMIT");
   console.log("Committed verified import.");
 } catch (e) {

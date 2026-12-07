@@ -14,7 +14,7 @@ export async function GET(
     return new Response(null, { status: 404 });
   const key = "images/" + name,
     record = await getDb()
-      .prepare("SELECT mime FROM media_assets WHERE key=?")
+      .prepare("SELECT mime FROM media_assets WHERE key=? AND lifecycle='active'")
       .get(key);
   if (!record) return new Response(null, { status: 404 });
   return new Response(new Uint8Array(await readObject(key)), {

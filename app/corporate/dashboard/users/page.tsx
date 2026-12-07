@@ -90,9 +90,9 @@ async function toggle(f: FormData) {
   await transaction(async () => {
     const changed = await db
       .prepare(
-        "UPDATE corporate_users SET is_active=?,updated_at=? WHERE id=? AND role IN ('CHAIRMAN','CEO_MD')",
+        "UPDATE corporate_users SET is_active=?,updated_at=? WHERE id=? AND role IN ('CHAIRMAN','CEO_MD') AND (?=0 OR NOT EXISTS(SELECT 1 FROM corporate_users other WHERE other.id<>corporate_users.id AND other.role=corporate_users.role AND other.is_active=1))",
       )
-      .run(active, Date.now(), id);
+      .run(active, Date.now(), id, active);
     if (!changed.changes) throw Error("Account cannot be modified");
     await db.prepare("DELETE FROM corporate_sessions WHERE user_id=?").run(id);
     await db

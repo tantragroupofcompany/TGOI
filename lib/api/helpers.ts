@@ -1,4 +1,5 @@
 import "server-only";
+import { classifyError } from "./errors";
 import { NextResponse } from "next/server";
 import { requirePermission, type CorporateSession } from "@/lib/auth/guards";
 import type { CorporateModule } from "@/lib/auth/permissions";
@@ -16,7 +17,7 @@ export async function guardModule(
   | { session: CorporateSession; response: null }
   | { session: null; response: NextResponse }
 > {
-  const result = await requirePermission(module);
+  const result = await requirePermission(module).catch((err: unknown) => { const {message,status}=classifyError(err); return {response: fail(message,status)}; });
   if ("response" in result) {
     return { session: null, response: result.response };
   }
@@ -40,8 +41,7 @@ export function handleAction(
   fn: () => Promise<NextResponse>,
 ): Promise<NextResponse> {
   return fn().catch((err: unknown) => {
-    if (err && typeof err === "object" && "code" in err)
-      return fail("The operation could not be completed.", 500);
-    return fail("The request could not be completed. Check the submitted details.", 400);
+    const {message,status} = classifyError(err);
+    return fail(message,status);
   });
 }

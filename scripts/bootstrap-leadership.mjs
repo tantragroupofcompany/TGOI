@@ -1,14 +1,23 @@
 // Operator only: pipe a JSON object keyed by role from a private secret file.
-import { operatorDb } from "./operator-db.mjs";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
+import {
+  operatorTarget,
+  openOperatorDb,
+  reconcileIdentities,
+  validUsername,
+} from "./operator-target.mjs";
+const target = operatorTarget();
 const roles = [
-  ["FOUNDER", "FOUNDER", "founder_2026", "NILESH JADAV"],
-  ["CEO_MD", "CEO", "ceo_2026", "JAYESH JADAV"],
-  ["CHAIRMAN", "CHAIRMAN", "chairman_2026", "NAYNA JADAV"],
-].map(([role, key, legacy, name]) => [
-  role, key, (process.env["TGOI_" + key + "_USERNAME"] ?? legacy).trim().toLowerCase(), name
+  ["FOUNDER", "FOUNDER", "NILESH JADAV"],
+  ["CEO_MD", "CEO", "JAYESH JADAV"],
+  ["CHAIRMAN", "CHAIRMAN", "NAYNA JADAV"],
+].map(([role, key, name]) => [
+  role,
+  key,
+  (process.env["TGOI_" + key + "_USERNAME"] ?? "").trim().toLowerCase(),
+  name,
 ]);
 const fromEnv = process.argv.includes("--from-env");
 const { corporateAuthIssues } = await import("../lib/backend-mode.ts");
@@ -25,30 +34,21 @@ if (process.argv.includes("--check-auth")) {
   );
   process.exit(0);
 }
-if (
-  fromEnv &&
-  (!process.argv.includes("--local-fixture") || process.env.VERCEL)
-) {
-  try {
-    const url = new URL(process.env.DATABASE_URL);
-    if (
-      !["postgres:", "postgresql:"].includes(url.protocol) ||
-      !url.hostname ||
-      url.searchParams.get("sslmode") !== "verify-full"
-    )
-      throw Error();
-  } catch {
-    if (!issues.includes("DATABASE_URL")) issues.push("DATABASE_URL");
-  }
-}
 if (process.env.TGOI_CORPORATE_BOOTSTRAP_ENABLED !== "1")
   issues.push("TGOI_CORPORATE_BOOTSTRAP_ENABLED");
-if (process.argv.includes("--check") || fromEnv) {
+{
   for (const [, key, expected] of roles) {
-    if (!process.env["TGOI_" + key + "_USERNAME"] || !/^\w[\w.-]{1,63}$/.test(expected) || roles.filter((r) => r[2] === expected).length !== 1)
+    if (
+      !process.env["TGOI_" + key + "_USERNAME"] ||
+      !validUsername(expected) ||
+      roles.filter((r) => r[2] === expected).length !== 1
+    )
       issues.push("TGOI_" + key + "_USERNAME");
     const password = process.env["TGOI_" + key + "_INITIAL_PASSWORD"];
-    if (!password || password.length < 8 || Buffer.byteLength(password) > 72)
+    if (
+      fromEnv &&
+      (!password || password.length < 14 || Buffer.byteLength(password) > 72)
+    )
       issues.push("TGOI_" + key + "_INITIAL_PASSWORD");
   }
 }
@@ -56,11 +56,8 @@ if (issues.length) {
   console.error("Missing, disabled or invalid settings: " + issues.join(", "));
   process.exit(1);
 }
-if (process.argv.includes("--check")) {
-  console.log("Configuration valid. Database and backup not checked.");
-  process.exit(0);
-}
-if (!process.argv.includes("--verified-backup"))
+const check = process.argv.includes("--check");
+if (!check && !process.argv.includes("--verified-backup"))
   throw Error(
     "Verify target ownership and restore the authoritative backup before passing --verified-backup.",
   );
@@ -74,13 +71,14 @@ if (!fromEnv) {
     throw Error("Invalid private bootstrap input.");
   }
 }
-const db = await operatorDb(process.env.DATABASE_URL).catch(() => {
+const db = await openOperatorDb(target).catch(() => {
   throw Error("Cannot connect to configured DATABASE_URL.");
 });
 try {
   await db.exec("BEGIN IMMEDIATE");
   if (/^postgres(?:ql)?:/.test(process.env.DATABASE_URL))
     await db.exec("LOCK TABLE corporate_users IN SHARE ROW EXCLUSIVE MODE");
+  await reconcileIdentities(db);
   const active = await db
     .prepare("SELECT count(*) AS n FROM corporate_users WHERE is_active=1")
     .get();
@@ -106,23 +104,28 @@ try {
   if (matched !== Number(active.n))
     throw Error("Unknown active identity; reconcile before provisioning.");
   for (const [role, key, username, name] of roles) {
+    const password = fromEnv
+      ? process.env["TGOI_" + key + "_INITIAL_PASSWORD"]
+      : secrets[role];
+    if (
+      typeof password !== "string" ||
+      password.length < 14 ||
+      Buffer.byteLength(password) > 72
+    )
+      throw Error("Invalid bootstrap input.");
     if (
       await db
         .prepare("SELECT id FROM corporate_users WHERE lower(username)=?")
         .get(username)
     )
       continue;
-    if (await db.prepare("SELECT id FROM corporate_users WHERE role=? LIMIT 1").get(role))
-      throw Error("Existing role requires reconciliation.");
-    const password = fromEnv
-      ? process.env["TGOI_" + key + "_INITIAL_PASSWORD"]
-      : secrets[role];
     if (
-      typeof password !== "string" ||
-      password.length < 8 ||
-      Buffer.byteLength(password) > 72
+      await db
+        .prepare("SELECT id FROM corporate_users WHERE role=? LIMIT 1")
+        .get(role)
     )
-      throw Error("Invalid bootstrap input.");
+      throw Error("Existing role requires reconciliation.");
+    if (check) continue;
     const id = randomUUID(),
       now = Date.now();
     await db
@@ -149,7 +152,9 @@ try {
   await db.exec("COMMIT");
 } catch {
   await db.exec("ROLLBACK");
-  throw Error("Bootstrap refused; no accounts changed.");
+  throw Error(
+    "Bootstrap refused. Reconcile historical role/username collisions, active identities, credentials and grants. No accounts changed.",
+  );
 } finally {
   await db.close();
 }

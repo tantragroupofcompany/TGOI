@@ -54,7 +54,7 @@ export function getDb(): Database.DatabaseSync {
     const version = Number(
       handle.prepare("PRAGMA user_version").get()?.user_version,
     );
-    if (version > 5) throw new Error("Unsupported database version.");
+    if (version > 6) throw new Error("Unsupported database version.");
     if (version === 0) {
       if (existing)
         handle.prepare("VACUUM INTO ?").run(path + ".backup-" + Date.now());
@@ -163,6 +163,7 @@ CREATE TRIGGER shoptantra_keep BEFORE DELETE ON companies WHEN (lower(trim(OLD.n
 CREATE TRIGGER shoptantra_visible BEFORE UPDATE ON companies WHEN (lower(trim(OLD.name))='shoptantra' OR lower(OLD.id)='shoptantra') AND (NEW.id<>OLD.id OR NEW.name<>OLD.name OR NEW.archived<>0 OR NEW.is_active<>1 OR NEW.status NOT IN ('LIVE','DEVELOPMENT','COMING_SOON')) BEGIN SELECT RAISE(ABORT,'Protected company'); END;
 PRAGMA user_version=5; COMMIT`);
     }
+    if (version < 6) handle.exec(`BEGIN IMMEDIATE; CREATE UNIQUE INDEX IF NOT EXISTS executive_active_role ON corporate_users(role) WHERE is_active=1 AND role IN ('FOUNDER','CEO_MD','CHAIRMAN'); PRAGMA user_version=6; COMMIT`);
     db = handle;
     return db;
   } catch (error) {

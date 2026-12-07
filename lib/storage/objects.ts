@@ -1,6 +1,7 @@
 import "server-only";
 import {
   S3Client,
+  HeadBucketCommand,
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
@@ -50,4 +51,11 @@ export async function readObject(key: string) {
 export async function deleteObject(key: string) {
   const { client, bucket } = config();
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+}
+
+export async function checkStorageAccess() {
+  if (objectStorage()) {
+    const {client,bucket} = config();
+    await client.send(new HeadBucketCommand({Bucket:bucket}), {abortSignal:AbortSignal.timeout(4000)});
+  }
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { guardModule, ok } from "@/lib/api/helpers";
+import { guardModule, ok, handleAction } from "@/lib/api/helpers";
 import { getActivityLog } from "@/lib/security/activity-log";
 
 export const runtime = "nodejs";
@@ -8,5 +8,5 @@ export const runtime = "nodejs";
 export async function GET(): Promise<NextResponse> {
   const guarded = await guardModule("ACTIVITY_LOGS");
   if (guarded.response) return guarded.response;
-  return ok(await getActivityLog(200));
+  return handleAction(async () => ok(await getActivityLog(200)));
 }

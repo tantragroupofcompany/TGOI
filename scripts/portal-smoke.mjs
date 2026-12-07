@@ -49,15 +49,48 @@ if (socket) {
     ),
   );
   await db.exec(
-    readFileSync(
-      new URL("../migrations/003-company-governance.sql", import.meta.url),
-      "utf8",
-    ),
-  );
-  await db.exec(
     "INSERT INTO companies(id,name,created_at,updated_at) VALUES('shoptantra','ShopTantra',0,0)",
   );
+  for (let n = 0; n < 2; n++) {
+    const migration = spawnSync(
+      process.execPath,
+      [
+        "scripts/governance-release.mjs",
+        "--apply",
+        "--verified-backup",
+        "--local-fixture",
+      ],
+      { env },
+    );
+    assert.equal(migration.status, 0, migration.stderr.toString());
+  }
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT count(*) AS n FROM corporate_migrations WHERE version=3",
+        )
+        .get()
+    ).n,
+    "1",
+  );
+  assert.equal(
+    (await db.prepare("SELECT name FROM companies WHERE id='shoptantra'").get())
+      .name,
+    "ShopTantra",
+  );
   await db.exec("INSERT INTO settings VALUES('smoke-marker','preserve')");
+  // Precreated non-owner smoke role, granted to the disposable database creator.
+  await db.exec("GRANT USAGE ON SCHEMA public TO tgoi_smoke_runtime");
+  await db.exec(
+    "GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO tgoi_smoke_runtime",
+  );
+  await db.exec(
+    "REVOKE INSERT,UPDATE,DELETE ON corporate_migrations FROM tgoi_smoke_runtime",
+  );
+  await db.exec(`DO $$ DECLARE t record; BEGIN FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='public' AND rowsecurity LOOP
+    EXECUTE format('CREATE POLICY smoke_runtime ON %I TO tgoi_smoke_runtime USING (true) WITH CHECK (true)',t.tablename);
+    END LOOP; END $$`);
   await db.close();
 }
 const probe = createServer();
@@ -83,7 +116,18 @@ const startServer = () =>
       "--port",
       port,
     ],
-    { env, stdio: ["ignore", "pipe", "inherit"] },
+    {
+      env: socket
+        ? {
+            ...env,
+            DATABASE_URL:
+              env.DATABASE_URL +
+              "&options=" +
+              encodeURIComponent("-c role=tgoi_smoke_runtime"),
+          }
+        : env,
+      stdio: ["ignore", "pipe", "inherit"],
+    },
   );
 let server = startServer();
 try {
@@ -122,6 +166,7 @@ try {
     process.execPath,
     [
       "scripts/corporate-account.mjs",
+      "--local-fixture",
       "create",
       "director@example.invalid",
       "director",
@@ -160,7 +205,36 @@ try {
     const good = await login({ ...creds, newPassword: replacement });
     creds.password = replacement;
     const page = await (await fetch(base + "/corporate/login")).text();
-    for (const field of ['type="password"', 'Show password', 'Forgot password?', 'Username', 'Sign In']) assert.ok(page.includes(field), field);
+    for (const field of [
+      'type="password"',
+      "Show password",
+      "Forgot password?",
+      "Username",
+      "Sign In",
+    ])
+      assert.ok(page.includes(field), field);
+    if (socket) {
+      await db.exec("ALTER TABLE companies DISABLE TRIGGER shoptantra_keep");
+      try {
+        assert.ok(
+          !(await (await fetch(base + "/corporate/login")).text()).includes(
+            'type="password"',
+          ),
+        );
+      } finally {
+        await db.exec("ALTER TABLE companies ENABLE TRIGGER shoptantra_keep");
+      }
+      await db.exec("GRANT TRUNCATE ON companies TO tgoi_smoke_runtime");
+      try {
+        assert.ok(
+          !(await (await fetch(base + "/corporate/login")).text()).includes(
+            'type="password"',
+          ),
+        );
+      } finally {
+        await db.exec("REVOKE TRUNCATE ON companies FROM tgoi_smoke_runtime");
+      }
+    }
     assert.equal(good.status, 200);
     let cookie = good.headers.get("set-cookie").split(";")[0];
     const request = (path, method = "GET", body) =>
@@ -171,6 +245,23 @@ try {
       });
     assert.equal((await request("companies")).status, 200);
     assert.equal((await request("settings")).status, 403);
+    for (const legacy of ["CEO", "MD"]) {
+      await db
+        .prepare("UPDATE corporate_users SET role=? WHERE username='director'")
+        .run(legacy);
+      assert.equal((await login(creds)).status, 401);
+      assert.equal((await request("companies")).status, 401);
+      const page = await fetch(base + "/corporate/dashboard", {
+        headers: { cookie },
+        redirect: "manual",
+      });
+      assert.equal(page.status, 307);
+    }
+    await db
+      .prepare(
+        "UPDATE corporate_users SET role='CEO_MD' WHERE username='director'",
+      )
+      .run();
     assert.equal((await request("logout", "POST")).status, 200);
     assert.equal((await request("companies")).status, 401);
     cookie = (await login(creds)).headers.get("set-cookie").split(";")[0];
@@ -178,9 +269,9 @@ try {
     assert.equal((await request("companies")).status, 401);
     assert.equal(
       socket
-        ? 5
+        ? 6
         : (await await db.prepare("pragma user_version").get()).user_version,
-      5,
+      6,
     );
     console.log(
       "valid and invalid login, role permission, logout, expiry, migration passed",
@@ -262,9 +353,66 @@ try {
       ],
       { env: seedEnv },
     );
-  assert.equal(seed().status, 0);
+  const parallelSeed = () =>
+    once(
+      spawn(
+        process.execPath,
+        [
+          "scripts/bootstrap-leadership.mjs",
+          "--from-env",
+          "--local-fixture",
+          "--verified-backup",
+        ],
+        { env: seedEnv, stdio: "ignore" },
+      ),
+      "exit",
+    );
+  for (const [code] of await Promise.all([parallelSeed(), parallelSeed()]))
+    assert.equal(code, 0);
   seedEnv.TGOI_FOUNDER_INITIAL_PASSWORD = randomBytes(18).toString("hex");
   assert.equal(seed().status, 0);
+  // The index arbitrates two competing activations. Historical records survive.
+  await db
+    .prepare("UPDATE corporate_users SET is_active=0 WHERE role='CHAIRMAN'")
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO corporate_users(id,name,username,role,is_active,created_at,updated_at) VALUES('historical','Fixture','historical','CHAIRMAN',0,0,0)",
+    )
+    .run();
+  assert.notEqual(seed().status, 0);
+  const activate = async (username) => {
+    const child = spawn(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `
+      import { operatorTarget,openOperatorDb } from "./scripts/operator-target.mjs";
+      const db=await openOperatorDb(operatorTarget());
+      try { await db.prepare("UPDATE corporate_users SET is_active=1 WHERE username=?").run(process.env.TEST_USERNAME); }
+      catch(e){if(e.code==="23505" || e.errcode===2067) process.exitCode=2; else throw e;}
+      finally {await db.close();}
+    `,
+        "--",
+        "--local-fixture",
+      ],
+      { env: { ...env, TEST_USERNAME: username }, stdio: "ignore" },
+    );
+    return (await once(child, "exit"))[0];
+  };
+  assert.deepEqual(
+    (
+      await Promise.all(["historical", "chairman_fixture"].map(activate))
+    ).sort(),
+    [0, 2],
+  );
+  await db.prepare("DELETE FROM corporate_users WHERE id='historical'").run();
+  await db
+    .prepare(
+      "UPDATE corporate_users SET is_active=1 WHERE username='chairman_fixture'",
+    )
+    .run();
   const accounts = {};
   for (const [role, identifier] of [
     ["FOUNDER", "founder_fixture"],
@@ -291,7 +439,8 @@ try {
     );
     assert.equal(rotated.status, 200);
     assert.equal((await rotated.json()).user.role, role);
-    for (const flag of ["httponly", "secure", "samesite=lax"]) assert.ok(rotated.headers.get("set-cookie").toLowerCase().includes(flag));
+    for (const flag of ["httponly", "secure", "samesite=lax"])
+      assert.ok(rotated.headers.get("set-cookie").toLowerCase().includes(flag));
     accounts[role] = rotated.headers.get("set-cookie").split(";")[0];
     const dashboard = await fetch(base + "/corporate/dashboard", {
       headers: { cookie: accounts[role] },
@@ -339,11 +488,11 @@ try {
         confirmProtected: true,
       })
     ).status,
-    400,
+    403,
   );
   assert.equal(
     (await roleApi("FOUNDER", "websites", "POST", linkBody)).status,
-    400,
+    403,
   );
   const link = await roleApi("FOUNDER", "websites", "POST", {
     ...linkBody,
@@ -358,7 +507,7 @@ try {
         companyId: "",
       })
     ).status,
-    400,
+    403,
   );
   assert.equal(
     (
@@ -372,7 +521,7 @@ try {
   assert.equal(
     (await roleApi("CEO_MD", "websites/" + linkId + "?confirm=true", "DELETE"))
       .status,
-    400,
+    403,
   );
   const draftResponse = await roleApi("CEO_MD", "companies", "POST", {
     name: "Review fixture",
@@ -406,7 +555,7 @@ try {
         revision: draft.revision,
       })
     ).status,
-    400,
+    409,
   );
   const usersPath = "/corporate/dashboard/users";
   const manage = await (
@@ -479,11 +628,11 @@ try {
   assert.equal(await publicHas(), false);
   assert.equal(
     (await api(cp, "PATCH", { ...proposal, operation: "approve" })).status,
-    400,
+    403,
   );
   assert.equal(
     (await api(cp, "PATCH", { ...proposal, operation: "publish" })).status,
-    400,
+    409,
   );
   assert.equal(
     (
@@ -499,7 +648,7 @@ try {
   assert.equal(
     (await api(cp, "PATCH", { revision: "stale", operation: "publish" }))
       .status,
-    400,
+    409,
   );
   assert.equal(
     (await api(cp, "PATCH", { ...proposal, operation: "publish" })).status,
@@ -549,6 +698,30 @@ try {
     ),
   );
   const protectedPath = "companies/shoptantra";
+  const concurrent = await Promise.all([
+    api(
+      protectedPath,
+      "PATCH",
+      { category: "Protected edit", confirmProtected: "shoptantra" },
+      accounts.FOUNDER,
+    ),
+    api(
+      protectedPath,
+      "PATCH",
+      { name: "Fixture rename", confirmProtected: "shoptantra" },
+      accounts.FOUNDER,
+    ),
+    api(
+      protectedPath,
+      "PATCH",
+      { operation: "approve", revision: "fixture" },
+      accounts.CEO_MD,
+    ),
+  ]);
+  assert.deepEqual(
+    concurrent.map((r) => r.status),
+    [200, 409, 403],
+  );
   assert.equal(
     (
       await api(
@@ -558,7 +731,7 @@ try {
         accounts.FOUNDER,
       )
     ).status,
-    400,
+    403,
   );
   assert.equal(
     (
@@ -569,7 +742,7 @@ try {
         accounts.CEO_MD,
       )
     ).status,
-    400,
+    403,
   );
   assert.equal(
     (
@@ -596,7 +769,7 @@ try {
           accounts.FOUNDER,
         )
       ).status,
-      400,
+      409,
     );
   assert.equal(
     (
@@ -607,7 +780,7 @@ try {
         accounts.FOUNDER,
       )
     ).status,
-    400,
+    409,
   );
   for (const sql of [
     "DELETE FROM companies",
@@ -842,16 +1015,74 @@ try {
       ),
     );
 
+    const deletion = () =>
+      api(
+        "uploads?confirm=true&name=" + result.data.url.split("/").pop(),
+        "DELETE",
+        undefined,
+        founderCookie,
+      );
+    const attach = () =>
+      api(
+        "companies/" + assetCompany.id,
+        "PATCH",
+        { logo: result.data.url },
+        founderCookie,
+      );
+    const [saved, removed, otherUpload] = await Promise.all([
+      attach(),
+      deletion(),
+      fetch(base + "/api/corporate/uploads", {
+        method: "POST",
+        headers: { cookie },
+        body: image,
+      }),
+    ]);
+    assert.equal(otherUpload.status, 200);
+    assert.deepEqual([saved.status, removed.status].sort(), [200, 409]);
+    if (saved.ok) {
+      assert.equal((await fetch(base + result.data.url)).status, 200);
+      assert.equal(
+        (
+          await api(
+            "companies/" + assetCompany.id,
+            "PATCH",
+            { logo: "/logo/official.webp" },
+            founderCookie,
+          )
+        ).status,
+        200,
+      );
+      assert.equal((await deletion()).status, 200);
+    }
+    // Resume cleanup after an interrupted object deletion.
+    const retryUrl = (await otherUpload.json()).data.url;
+    await db
+      .prepare("UPDATE media_assets SET lifecycle='pending' WHERE key=?")
+      .run("images/" + retryUrl.split("/").pop());
     assert.equal(
       (
         await api(
-          "uploads?confirm=true&name=" + result.data.url.split("/").pop(),
+          "uploads?confirm=true&name=" + retryUrl.split("/").pop(),
           "DELETE",
           undefined,
           founderCookie,
         )
       ).status,
       200,
+    );
+    assert.equal((await fetch(base + retryUrl)).status, 404);
+    assert.equal((await attach()).status, 409);
+    assert.equal(
+      (
+        await api(
+          "companies/" + assetCompany.id,
+          "PATCH",
+          { logo: result.data.url },
+          accounts.CEO_MD,
+        )
+      ).status,
+      409,
     );
     assert.equal((await fetch(base + result.data.url)).status, 404);
   }
@@ -863,6 +1094,38 @@ try {
       { encoding: "utf8" },
     );
     assert.equal(backup.status, 0);
+    if (process.env.TGOI_IMPORT_TEST_SOCKET) {
+      const host = process.env.TGOI_IMPORT_TEST_SOCKET;
+      assert.ok(host.startsWith("/"));
+      const owner = new Client({ host, database: "postgres" });
+      await owner.connect();
+      const name = "tgoi_smoke_" + randomBytes(8).toString("hex");
+      await owner.query("CREATE DATABASE " + name);
+      try {
+        const database =
+          "postgresql://" +
+          encodeURIComponent(owner.user) +
+          "@localhost/" +
+          name +
+          "?host=" +
+          encodeURIComponent(host);
+        const result = spawnSync(
+          process.execPath,
+          [
+            "scripts/migrate-postgres.mjs",
+            backup.stdout.trim(),
+            "--local-fixture",
+          ],
+          {
+            env: { ...env, TGOI_TEST_PG_SOCKET: host, DATABASE_URL: database },
+          },
+        );
+        assert.equal(result.status, 0, result.stderr.toString());
+      } finally {
+        await owner.query("DROP DATABASE " + name);
+        await owner.end();
+      }
+    }
     const restored = new DatabaseSync(backup.stdout.trim(), { readOnly: true });
     try {
       assert.equal(
@@ -943,7 +1206,12 @@ try {
   );
   const reset = spawnSync(
     process.execPath,
-    ["scripts/corporate-account.mjs", "reset", "ceo_fixture"],
+    [
+      "scripts/corporate-account.mjs",
+      "--local-fixture",
+      "reset",
+      "ceo_fixture",
+    ],
     { input: randomBytes(24).toString("hex"), env },
   );
   assert.equal(reset.status, 0);
@@ -963,17 +1231,34 @@ try {
   env.TGOI_BACKEND_ENABLED = "0";
   server = startServer();
   for (let attempt = 0; attempt < 80; attempt++) {
-    try { if ((await fetch(base)).ok) break; } catch {}
+    try {
+      if ((await fetch(base)).ok) break;
+    } catch {}
     await new Promise((r) => setTimeout(r, 125));
   }
-  const unavailable = await fetch(base + "/corporate/login", { headers: { cookie } });
+  const unavailable = await fetch(base + "/corporate/login", {
+    headers: { cookie },
+  });
   assert.equal(unavailable.status, 200);
   const notice = await unavailable.text();
-  assert.ok(notice.includes("Corporate sign-in and editing are currently unavailable."));
+  assert.ok(
+    notice.includes("Corporate sign-in and editing are currently unavailable."),
+  );
   assert.ok(!notice.includes('type="password"'));
-  for (const [path, method] of [["login","POST"],["session","GET"],["companies","GET"]])
+  for (const [path, method] of [
+    ["login", "POST"],
+    ["session", "GET"],
+    ["companies", "GET"],
+  ])
     assert.equal((await api(path, method)).status, 503);
-  for (const path of ["/","/company","/introduction","/employment","/about","/contact"])
+  for (const path of [
+    "/",
+    "/company",
+    "/introduction",
+    "/employment",
+    "/about",
+    "/contact",
+  ])
     assert.equal((await fetch(base + path)).status, 200);
   console.log(
     "Company/publication/permission, editorial, jobs, applications, resume download, contact validation, enquiry and audit checks passed.",

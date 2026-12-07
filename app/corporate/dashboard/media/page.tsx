@@ -10,7 +10,7 @@ export default async function Media() {
     ? (
         await getDb()
           .prepare(
-            "SELECT key FROM media_assets WHERE key LIKE 'images/%' ORDER BY created_at DESC",
+            "SELECT key FROM media_assets WHERE key LIKE 'images/%' AND lifecycle<>'deleted' ORDER BY created_at DESC",
           )
           .all()
       ).map((r) => String(r.key).slice(7))

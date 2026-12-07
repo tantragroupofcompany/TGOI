@@ -2,7 +2,7 @@ import { Client } from "pg";
 import { DatabaseSync } from "node:sqlite";
 export async function operatorDb(url) {
   if (!/^postgres(?:ql)?:\/\//.test(url))
-    return new DatabaseSync(url.replace(/^file:/, ""));
+    return new DatabaseSync(url.replace(/^file:/, ""), { timeout: 10000 });
   const client = new Client({ connectionString: url });
   await client.connect();
   return {

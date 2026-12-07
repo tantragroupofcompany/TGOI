@@ -14,7 +14,13 @@ For local SQLite use a private database path and keep backups outside public ass
 
 <!-- /coderabbit-ai-generated:v1 -->
 
-Set CORPORATE_ACCESS_CODE using your secret manager. Set NEXT_PUBLIC_SITE_URL to the verified production origin. Do not deploy template credentials. Start the app and visit the home page once to initialize a new database. Run the following operator commands from the same checkout using the same DATABASE_URL. Pipe the new password from a secret manager over stdin; never use a command-line password. Each executive must have their own identity.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:3bd76926a8d1a22f5bc0b34cef5cbcc09a18e224dfec16f64a972b031a54d691 -->
+
+Set CORPORATE_ACCESS_CODE using your secret manager. Set NEXT_PUBLIC_SITE_URL to the verified production origin. Do not deploy template credentials. For production, follow the distinct installation or populated-database upgrade in CUTOVER.md and the target pin, verified TLS and operator preflight in LAUNCH.md. Startup never installs the PostgreSQL production schema. Run the following operator commands from the same checkout using the same DATABASE_URL. Pipe the new password from a secret manager over stdin; never use a command-line password. Each executive must have their own identity.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
     node scripts/corporate-account.mjs create EMAIL USERNAME FOUNDER "Display name"
     node scripts/corporate-account.mjs create EMAIL USERNAME CHAIRMAN "Display name"

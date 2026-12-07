@@ -13,7 +13,7 @@ export function backendIssues(): string[] {
     try {
       const url = new URL(raw);
       valid = process.env.VERCEL
-        ? !!url.hostname && url.searchParams.get("sslmode") === "verify-full"
+        ? verifiedTarget(raw, process.env.TGOI_DB_TARGET)
         : !!(url.hostname || url.searchParams.get("host")?.startsWith("/"));
     } catch {
       /* Report only the setting name. */
@@ -40,4 +40,28 @@ export function corporateAuthIssues() {
 }
 export function corporateAuthEnabled() {
   return corporateAuthIssues().length === 0;
+}
+
+// Pin a credential-free authority and database independently of the secret URL.
+// Only permit the TLS mode option: pg also understands options that override
+// host, database and SSL configuration in a connection string.
+export function verifiedTarget(
+  raw: string,
+  target: string | undefined,
+): boolean {
+  try {
+    const u = new URL(raw);
+    return (
+      ["postgres:", "postgresql:"].includes(u.protocol) &&
+      /^[a-z0-9.-]+$/i.test(u.hostname) &&
+      /^[\/][A-Za-z0-9_-]+$/.test(u.pathname) &&
+      Boolean(u.username) &&
+      !u.hash &&
+      u.search === "?sslmode=verify-full" &&
+      target === u.host + u.pathname &&
+      process.env.NODE_TLS_REJECT_UNAUTHORIZED !== "0"
+    );
+  } catch {
+    return false;
+  }
 }

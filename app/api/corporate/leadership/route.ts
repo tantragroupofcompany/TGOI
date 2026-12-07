@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function GET(): Promise<NextResponse> {
   const guarded = await guardModule("LEADERSHIP_MANAGEMENT");
   if (guarded.response) return guarded.response;
-  return ok(await listLeadership());
+  return handleAction(async () => ok(await listLeadership()));
 }
 
 /** POST /api/corporate/leadership â€” create a leadership member. */

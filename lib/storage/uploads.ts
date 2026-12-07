@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/api/errors";
 import "server-only";
 import sharp from "sharp";
 import { getDb } from "@/lib/db";
@@ -82,30 +83,30 @@ export interface StoredImage {
  */
 export async function saveImage(file: File): Promise<StoredImage> {
   if (!file || typeof file.arrayBuffer !== "function") {
-    throw new Error("No file was provided.");
+    throw new ApiError(400, "No file was provided.");
   }
 
   const clientType = file.type || contentTypeFromExtension(file.name) || "";
   if (!ALLOWED_IMAGE_TYPES[clientType]) {
-    throw new Error("Unsupported file type. Allowed: PNG, JPEG, WebP, GIF.");
+    throw new ApiError(400, "Unsupported file type. Allowed: PNG, JPEG, WebP, GIF.");
   }
 
   if (
     file.size > MAX_IMAGE_BYTES ||
     contentTypeFromExtension(file.name) !== clientType
   )
-    throw Error("Invalid image size or extension.");
+    throw new ApiError(400, "Invalid image size or extension.");
   const buffer = Buffer.from(await file.arrayBuffer());
   if (buffer.length === 0) {
-    throw new Error("The uploaded file is empty.");
+    throw new ApiError(400, "The uploaded file is empty.");
   }
   if (buffer.length > MAX_IMAGE_BYTES) {
-    throw new Error("Image is too large. Maximum size is 2 MB.");
+    throw new ApiError(400, "Image is too large. Maximum size is 2 MB.");
   }
 
   const sniffedType = sniffImageType(buffer);
   if (!sniffedType || sniffedType !== clientType) {
-    throw new Error("The file contents do not match a supported image type.");
+    throw new ApiError(400, "The file contents do not match a supported image type.");
   }
 
   const optimized = await sharp(buffer, {

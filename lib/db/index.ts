@@ -110,7 +110,7 @@ export async function transaction<T>(fn: () => Promise<T>): Promise<T> {
     );
   const client = await pgPool().connect();
   try {
-    await client.query("BEGIN");
+    await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
     const result = await context.run(client, fn);
     await client.query("COMMIT");
     return result;

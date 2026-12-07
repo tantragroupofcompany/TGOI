@@ -1,3 +1,4 @@
+import { handleAction } from "@/lib/api/helpers";
 import { NextResponse } from "next/server";
 import { destroySession } from "@/lib/auth/session";
 import { recordActivity } from "@/lib/security/activity-log";
@@ -10,7 +11,9 @@ export const runtime = "nodejs";
  * with no active session simply returns success.
  */
 export async function POST() {
-  await destroySession();
-  await recordActivity("LOGOUT", null);
-  return NextResponse.json({ ok: true });
+  return handleAction(async () => {
+    await destroySession();
+    await recordActivity("LOGOUT", null);
+    return NextResponse.json({ ok: true });
+  });
 }

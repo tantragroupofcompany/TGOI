@@ -130,7 +130,7 @@ export async function submitPublic(_prev: unknown, f: FormData) {
             );
           if (remote)
             await db
-              .prepare("INSERT INTO media_assets VALUES(?,?,?,?)")
+              .prepare("INSERT INTO media_assets(key,mime,bytes,created_at) VALUES(?,?,?,?)")
               .run(key, "text/plain", bytes.length, now);
         });
       } catch (e) {

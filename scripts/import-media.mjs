@@ -57,16 +57,16 @@ try {
     if (!bytes.equals(Buffer.from(await restored.Body.transformToByteArray())))
       throw Error("Destination differs from source; import stopped.");
     const r = await db.query(
-      "INSERT INTO media_assets VALUES($1,$2,$3,$4) ON CONFLICT(key) DO NOTHING RETURNING key",
+      "INSERT INTO media_assets(key,mime,bytes,created_at) VALUES($1,$2,$3,$4) ON CONFLICT(key) DO NOTHING RETURNING key",
       [Key, mime, bytes.length, Date.now()],
     );
     if (!r.rowCount) {
       const meta = (
-        await db.query("SELECT mime,bytes FROM media_assets WHERE key=$1", [
+        await db.query("SELECT lifecycle,mime,bytes FROM media_assets WHERE key=$1", [
           Key,
         ])
       ).rows[0];
-      if (meta.mime !== mime || Number(meta.bytes) !== bytes.length)
+      if (meta.lifecycle !== "active" || meta.mime !== mime || Number(meta.bytes) !== bytes.length)
         throw Error("Existing metadata differs.");
     }
     console.log("Verified public asset:", e.name);

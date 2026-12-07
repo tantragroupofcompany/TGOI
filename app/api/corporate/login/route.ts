@@ -1,3 +1,5 @@
+import { classifyError } from "@/lib/api/errors";
+import { governanceReady } from "@/lib/db/governance-ready";
 import { NextRequest, NextResponse } from "next/server";
 import { validateCorporateLoginInput } from "@/lib/validation/corporate";
 import { authenticateCorporateUser } from "@/lib/auth/corporate-auth";
@@ -5,10 +7,7 @@ import bcrypt from "bcryptjs";
 import { randomUUID } from "node:crypto";
 import { getDb, transaction } from "@/lib/db";
 import { createSession } from "@/lib/auth/session";
-import {
-  reserveIpAttempt,
-  resetAttempts,
-} from "@/lib/security/rate-limit";
+import { reserveIpAttempt, resetAttempts } from "@/lib/security/rate-limit";
 import { GENERIC_LOGIN_ERROR } from "@/lib/auth/constants";
 
 export const runtime = "nodejs";
@@ -23,12 +22,10 @@ function getIp(req: NextRequest): string {
 export async function POST(req: NextRequest) {
   try {
     return await login(req);
-  } catch {
+  } catch (err) {
+    const { message, status } = classifyError(err);
     console.error("Corporate login service could not complete a request.");
-    return NextResponse.json(
-      { error: "Sign-in service unavailable. Please try again later." },
-      { status: 503 },
-    );
+    return NextResponse.json({ error: message }, { status });
   }
 }
 async function login(req: NextRequest) {
@@ -42,6 +39,11 @@ async function login(req: NextRequest) {
     );
   }
 
+  if (!(await governanceReady()))
+    return NextResponse.json(
+      { error: "Sign-in service unavailable. Please try again later." },
+      { status: 503 },
+    );
   let body: unknown;
   try {
     body = await req.json();
@@ -54,7 +56,6 @@ async function login(req: NextRequest) {
   if (!validated.ok) {
     return NextResponse.json({ error: GENERIC_LOGIN_ERROR }, { status: 400 });
   }
-
 
   const result = await authenticateCorporateUser({
     accessCode: validated.data.accessCode,
@@ -123,9 +124,18 @@ async function login(req: NextRequest) {
           "success",
         );
     }
-    await db.prepare(
-      "INSERT INTO activity_logs(id,timestamp,action,user_id,module,status) VALUES(?,?,?,?,?,?)",
-    ).run(randomUUID(), Date.now(), "LOGIN_SUCCESS", result.userId, "Security", "success");
+    await db
+      .prepare(
+        "INSERT INTO activity_logs(id,timestamp,action,user_id,module,status) VALUES(?,?,?,?,?,?)",
+      )
+      .run(
+        randomUUID(),
+        Date.now(),
+        "LOGIN_SUCCESS",
+        result.userId,
+        "Security",
+        "success",
+      );
     await createSession(result);
     return true;
   });

@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/api/errors";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { transaction, getDb, type DbRow } from "@/lib/db";
@@ -88,7 +89,7 @@ export async function createLeadership(
   actor: Actor,
 ): Promise<LeadershipRecord> {
   const validated = validateLeadership(input);
-  if (!validated.ok) throw new Error(validated.error);
+  if (!validated.ok) throw new ApiError(400, validated.error);
   const d = validated.data;
 
   const handle = getDb();
@@ -136,7 +137,7 @@ export async function updateLeadership(
   actor: Actor,
 ): Promise<LeadershipRecord | null> {
   const validated = validateLeadership(input);
-  if (!validated.ok) throw new Error(validated.error);
+  if (!validated.ok) throw new ApiError(400, validated.error);
   const d = validated.data;
 
   const handle = getDb();
@@ -287,11 +288,11 @@ const canApprove = (actor: Actor) =>
   ["FOUNDER", "CHAIRMAN"].includes(actor.role);
 function requireExecutive(actor: Actor) {
   if (!canApprove(actor) && actor.role !== "CEO_MD")
-    throw Error("Executive access required.");
+    throw new ApiError(403, "Executive access required.");
 }
 function validateProfile(input: unknown, existing?: CompanyRecord) {
   const v = validateCompany(input);
-  if (!v.ok) throw Error(v.error);
+  if (!v.ok) throw new ApiError(400, v.error);
   if (
     existing &&
     (existing.id.toLowerCase() === "shoptantra" ||
@@ -302,11 +303,9 @@ function validateProfile(input: unknown, existing?: CompanyRecord) {
       !v.data.isActive ||
       v.data.status === "INACTIVE"
     )
-      throw Error(
-        "ShopTantra must remain published with its protected identity.",
-      );
+      throw new ApiError(409, "ShopTantra must remain published with its protected identity.");
   } else if (v.data.name.toLowerCase() === "shoptantra")
-    throw Error("ShopTantra already has a protected identity.");
+    throw new ApiError(409, "ShopTantra already has a protected identity.");
   return v.data;
 }
 // Serialize the read/decision/write sequence on each adapter, including revision checks.
@@ -315,7 +314,7 @@ async function lockCompany(id: string) {
     .prepare("UPDATE companies SET updated_at=updated_at WHERE id=?")
     .run(id);
   const r = await getCompany(id);
-  if (r?.archived) throw Error("Archived companies cannot be changed.");
+  if (r?.archived) throw new ApiError(409, "Archived companies cannot be changed.");
   return r;
 }
 async function propose(id: string, d: CompanyInput) {
@@ -373,9 +372,9 @@ export async function updateCompany(id: string, input: unknown, actor: Actor) {
       ? String(input.operation)
       : "edit";
   if (!["approve", "publish", "reject", "edit"].includes(op))
-    throw Error("Unknown operation.");
+    throw new ApiError(400, "Unknown operation.");
   if (["approve", "reject"].includes(op) && !canApprove(actor))
-    throw Error("Founder or Chairman approval required.");
+    throw new ApiError(403, "Founder or Chairman approval required.");
   const action =
     op === "edit"
       ? canApprove(actor)
@@ -383,17 +382,17 @@ export async function updateCompany(id: string, input: unknown, actor: Actor) {
         : "COMPANY_SUBMITTED"
       : "COMPANY_" + op.toUpperCase();
   if (!input || typeof input !== "object" || Array.isArray(input))
-    throw Error("Company details are required.");
+    throw new ApiError(400, "Company details are required.");
   return loggedCompanyWrite(actor, action, id, async () => {
     const r = await lockCompany(id);
-    if (!r) throw Error("Company not found.");
+    if (!r) throw new ApiError(400, "Company not found.");
     if (
       r.systemProtected &&
       (actor.role !== "FOUNDER" ||
         !("confirmProtected" in input) ||
         input.confirmProtected !== id)
     )
-      throw Error("Explicit Founder confirmation required for ShopTantra.");
+      throw new ApiError(403, "Explicit Founder confirmation required for ShopTantra.");
     if (op === "edit") {
       const data = validateProfile({ ...r, ...(input as object) }, r);
       if (canApprove(actor)) await saveProfile(id, data);
@@ -403,7 +402,7 @@ export async function updateCompany(id: string, input: unknown, actor: Actor) {
         !r.proposal ||
         r.revision !== (input as { revision?: string }).revision
       )
-        throw Error("This proposal has changed. Reload before reviewing.");
+        throw new ApiError(409, "This proposal has changed. Reload before reviewing.");
       if (op === "approve")
         await getDb()
           .prepare("UPDATE companies SET approved=1 WHERE id=?")
@@ -415,7 +414,7 @@ export async function updateCompany(id: string, input: unknown, actor: Actor) {
           )
           .run(id);
       if (op === "publish") {
-        if (!r.approved) throw Error("Approval required before publication.");
+        if (!r.approved) throw new ApiError(409, "Approval required before publication.");
         await saveProfile(id, validateProfile(r.proposal, r));
       }
     }
@@ -423,21 +422,21 @@ export async function updateCompany(id: string, input: unknown, actor: Actor) {
   });
 }
 export async function archiveCompany(id: string, reason: string, actor: Actor) {
-  if (actor.role !== "FOUNDER") throw Error("Founder authorization required.");
+  if (actor.role !== "FOUNDER") throw new ApiError(403, "Founder authorization required.");
   if (!reason.trim() || reason.length > 500)
-    throw Error("Enter an archive reason (1–500 characters).");
+    throw new ApiError(400, "Enter an archive reason (1–500 characters).");
   return loggedCompanyWrite(
     actor,
     "COMPANY_ARCHIVED",
     id,
     async () => {
       const r = await lockCompany(id);
-      if (!r) throw Error("Company not found.");
+      if (!r) throw new ApiError(400, "Company not found.");
       if (
         r.id.toLowerCase() === "shoptantra" ||
         r.name.trim().toLowerCase() === "shoptantra"
       )
-        throw Error("ShopTantra cannot be archived.");
+        throw new ApiError(409, "ShopTantra cannot be archived.");
       await getDb()
         .prepare(
           "UPDATE companies SET archived=1,archive_reason=?,is_active=0,revision='',proposal='',approved=0,updated_at=? WHERE id=?",

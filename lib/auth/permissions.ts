@@ -1,11 +1,13 @@
 /**
  * Corporate Role-Based Access Control (RBAC).
  *
- * Only the four authorized leadership roles exist. Public users can never
+ * Only the three authorized leadership roles exist. Public users can never
  * assign themselves a role — roles are granted only through internal account
  * provisioning/management logic.
  */
-export type CorporateRole = "FOUNDER" | "CHAIRMAN" | "CEO" | "MD" | "CEO_MD";
+export type CorporateRole = "FOUNDER" | "CHAIRMAN" | "CEO_MD";
+
+export type LegacyDatabaseRole = "CEO" | "MD";
 
 /** Modules that corporate members may manage, now and in future phases. */
 export type CorporateModule =
@@ -28,8 +30,6 @@ export const CORPORATE_ROLES: readonly CorporateRole[] = [
 export const ROLE_LABELS: Record<CorporateRole, string> = {
   FOUNDER: "Founder",
   CHAIRMAN: "Chairman",
-  CEO: "Chief Executive Officer",
-  MD: "Managing Director",
   CEO_MD: "CEO & Managing Director",
 };
 
@@ -78,27 +78,7 @@ const ROLE_PERMISSIONS: Record<
     SETTINGS: false,
     ACTIVITY_LOGS: true,
   },
-  CEO: {
-    EMPLOYMENT_MANAGEMENT: true,
-    LEADERSHIP_MANAGEMENT: true,
-    COMPANY_MANAGEMENT: true,
-    CONTACT_MANAGEMENT: true,
-    BRANDING_MANAGEMENT: false,
-    WEBSITE_MANAGEMENT: true,
-    SETTINGS: false,
-    ACTIVITY_LOGS: true,
-  },
   CEO_MD: {
-    EMPLOYMENT_MANAGEMENT: true,
-    LEADERSHIP_MANAGEMENT: true,
-    COMPANY_MANAGEMENT: true,
-    CONTACT_MANAGEMENT: true,
-    BRANDING_MANAGEMENT: false,
-    WEBSITE_MANAGEMENT: true,
-    SETTINGS: false,
-    ACTIVITY_LOGS: true,
-  },
-  MD: {
     EMPLOYMENT_MANAGEMENT: true,
     LEADERSHIP_MANAGEMENT: true,
     COMPANY_MANAGEMENT: true,

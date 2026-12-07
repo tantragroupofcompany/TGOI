@@ -1,5 +1,5 @@
 import "server-only";
-import type { CorporateRole } from "@/lib/auth/permissions";
+
 import { getDb, type DbRow } from "@/lib/db";
 
 /**
@@ -16,7 +16,7 @@ export interface CorporateUser {
   username: string;
   /** bcrypt hash — never returned to clients. */
   passwordHash: string;
-  role: CorporateRole;
+  role: string;
   isActive: boolean;
   lastLoginAt: number | null;
   createdAt: number;
@@ -40,32 +40,28 @@ export function isDatabaseConfigured(): boolean {
 export async function getUserForLogin(
   identifier: string,
 ): Promise<CorporateUser | null> {
-  try {
-    const handle = getDb();
-    const normalized = identifier.trim().toLowerCase();
-    const row = (await handle
-      .prepare(
-        "SELECT * FROM corporate_users WHERE LOWER(email) = ? OR LOWER(username) = ?",
-      )
-      .get(normalized, normalized)) as DbRow | undefined;
+  const handle = getDb();
+  const normalized = identifier.trim().toLowerCase();
+  const row = (await handle
+    .prepare(
+      "SELECT * FROM corporate_users WHERE LOWER(email) = ? OR LOWER(username) = ?",
+    )
+    .get(normalized, normalized)) as DbRow | undefined;
 
-    if (!row) return null;
+  if (!row) return null;
 
-    return {
-      id: String(row.id),
-      name: String(row.name ?? ""),
-      email: String(row.email ?? ""),
-      username: String(row.username ?? ""),
-      passwordHash: String(row.password_hash ?? ""),
-      role: String(row.role) as CorporateRole,
-      isActive: Number(row.is_active ?? 1) === 1,
-      lastLoginAt: row.last_login_at ? Number(row.last_login_at) : null,
-      createdAt: Number(row.created_at ?? 0),
-      updatedAt: Number(row.updated_at ?? 0),
-    };
-  } catch {
-    return null;
-  }
+  return {
+    id: String(row.id),
+    name: String(row.name ?? ""),
+    email: String(row.email ?? ""),
+    username: String(row.username ?? ""),
+    passwordHash: String(row.password_hash ?? ""),
+    role: String(row.role),
+    isActive: Number(row.is_active ?? 1) === 1,
+    lastLoginAt: row.last_login_at ? Number(row.last_login_at) : null,
+    createdAt: Number(row.created_at ?? 0),
+    updatedAt: Number(row.updated_at ?? 0),
+  };
 }
 
 /** Records a successful login timestamp in the corporate_users table. */

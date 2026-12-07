@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/api/errors";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { getDb, type DbRow } from "@/lib/db";
@@ -31,7 +32,7 @@ async function guardLinkedCompany(
     )
     .get(String(id));
   if (row && (actor.role !== "FOUNDER" || confirmation !== true))
-    throw Error("Protected website link requires Founder confirmation.");
+    throw new ApiError(403, "Protected website link requires Founder confirmation.");
 }
 function confirmed(input: unknown) {
   return (
@@ -102,7 +103,7 @@ export async function createWebsiteLink(
   actor: Actor,
 ): Promise<WebsiteLinkRecord> {
   const validated = validateWebsiteLink(input);
-  if (!validated.ok) throw new Error(validated.error);
+  if (!validated.ok) throw new ApiError(400, validated.error);
   const d = validated.data;
 
   const handle = getDb();
@@ -141,7 +142,7 @@ export async function updateWebsiteLink(
   actor: Actor,
 ): Promise<WebsiteLinkRecord | null> {
   const validated = validateWebsiteLink(input);
-  if (!validated.ok) throw new Error(validated.error);
+  if (!validated.ok) throw new ApiError(400, validated.error);
   const d = validated.data;
 
   const handle = getDb();
@@ -166,7 +167,7 @@ export async function updateWebsiteLink(
       id,
       String(existing.company_id || ""),
     );
-  if (!changed.changes) throw Error("Link changed; reload before saving.");
+  if (!changed.changes) throw new ApiError(409, "Link changed; reload before saving.");
   const updated = await getWebsiteLink(id);
   await log(
     "WEBSITE_LINK_UPDATED",
@@ -192,7 +193,7 @@ export async function deleteWebsiteLink(
       "DELETE FROM website_links WHERE id = ? AND COALESCE(company_id,'')=?",
     )
     .run(id, String(existing.company_id || ""));
-  if (!removed.changes) throw Error("Link changed; reload before deleting.");
+  if (!removed.changes) throw new ApiError(409, "Link changed; reload before deleting.");
   await log(
     "WEBSITE_LINK_DELETED",
     actor,
@@ -236,7 +237,7 @@ export async function updateContact(
   actor: Actor,
 ): Promise<ContactRecord> {
   const validated = validateContact(input);
-  if (!validated.ok) throw new Error(validated.error);
+  if (!validated.ok) throw new ApiError(400, validated.error);
   const d = validated.data;
 
   const handle = getDb();
@@ -292,7 +293,7 @@ export async function updateBranding(
   actor: Actor,
 ): Promise<BrandingRecord> {
   const validated = validateBranding(input);
-  if (!validated.ok) throw new Error(validated.error);
+  if (!validated.ok) throw new ApiError(400, validated.error);
   const d = validated.data;
 
   const handle = getDb();
@@ -349,7 +350,7 @@ export async function updateSettings(
     typeof input === "object" && input !== null ? input : {}
   ) as Record<string, unknown>;
   const websiteName = optionalString(record.websiteName, 120);
-  if (!websiteName) throw new Error("Website name is required.");
+  if (!websiteName) throw new ApiError(400, "Website name is required.");
 
   const d: SettingsRecord = {
     websiteName,
