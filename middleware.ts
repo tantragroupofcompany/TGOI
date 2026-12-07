@@ -1,4 +1,4 @@
-import { backendEnabled } from "@/lib/backend-mode";
+import { corporateAuthEnabled } from "@/lib/backend-mode";
 import { NextRequest, NextResponse } from "next/server";
 import { CORPORATE_SESSION_COOKIE } from "@/lib/auth/constants";
 
@@ -13,7 +13,7 @@ import { CORPORATE_SESSION_COOKIE } from "@/lib/auth/constants";
  */
 export function middleware(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/api/corporate/")) {
-    if (!backendEnabled())
+    if (!corporateAuthEnabled())
       return NextResponse.json(
         { error: "Corporate access is unavailable." },
         { status: 503 },
@@ -34,7 +34,7 @@ export function middleware(request: NextRequest) {
   const hasSession = request.cookies.has(CORPORATE_SESSION_COOKIE);
   const { pathname } = request.nextUrl;
 
-  if (!backendEnabled() || !hasSession) {
+  if (!corporateAuthEnabled() || !hasSession) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/corporate/login";
     // Remember the intended destination so the login can return the user to it.

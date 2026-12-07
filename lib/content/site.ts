@@ -142,7 +142,7 @@ export async function readFromDatabase(): Promise<SiteContent> {
 
   const linkRows = (await handle
     .prepare(
-      "SELECT * FROM website_links WHERE is_active = 1 ORDER BY display_order ASC, label ASC",
+      "SELECT * FROM website_links WHERE is_active = 1 AND (company_id IS NULL OR EXISTS (SELECT 1 FROM companies c WHERE c.id=website_links.company_id AND c.is_active=1 AND c.status IN ('LIVE','DEVELOPMENT','COMING_SOON'))) ORDER BY display_order ASC, label ASC",
     )
     .all()) as DbRow[];
 

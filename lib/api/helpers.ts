@@ -42,11 +42,6 @@ export function handleAction(
   return fn().catch((err: unknown) => {
     if (err && typeof err === "object" && "code" in err)
       return fail("The operation could not be completed.", 500);
-    const message = err instanceof Error ? err.message : "";
-    // Validation/store errors surface as 400; anything unexpected is generic.
-    return fail(
-      message || "An unexpected error occurred.",
-      message ? 400 : 500,
-    );
+    return fail("The request could not be completed. Check the submitted details.", 400);
   });
 }

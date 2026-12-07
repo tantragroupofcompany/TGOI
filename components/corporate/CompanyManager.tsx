@@ -16,6 +16,11 @@ import ImageUpload from "@/components/corporate/ImageUpload";
 import type { CompanyRecord } from "@/lib/content/types";
 
 interface FormState {
+  legalName: string;
+  contactEmail: string;
+  contactNumber: string;
+  address: string;
+  registration: string;
   name: string;
   image: string;
   logo: string;
@@ -31,6 +36,11 @@ interface FormState {
 }
 
 const emptyForm: FormState = {
+  legalName: "",
+  contactEmail: "",
+  contactNumber: "",
+  address: "",
+  registration: "",
   name: "",
   image: "",
   logo: "",
@@ -52,7 +62,13 @@ const statusOptions = [
   "INACTIVE",
 ] as const;
 
-export default function CompanyManager() {
+export default function CompanyManager({
+  role,
+  approvals,
+}: {
+  role: string;
+  approvals: boolean;
+}) {
   const [records, setRecords] = useState<CompanyRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -80,6 +96,11 @@ export default function CompanyManager() {
   }, [load]);
 
   const formFromRecord = (r: CompanyRecord): FormState => ({
+    legalName: r.legalName,
+    contactEmail: r.contactEmail,
+    contactNumber: r.contactNumber,
+    address: r.address,
+    registration: r.registration,
     name: r.name,
     image: r.image || "",
     logo: r.logo,
@@ -98,7 +119,7 @@ export default function CompanyManager() {
     setEditingId(r.id);
     setCreating(false);
     setConfirmDeleteId(null);
-    setForm(formFromRecord(r));
+    setForm({ ...formFromRecord(r), ...(r.proposal || {}) });
     setSuccess(null);
     setError(null);
   };
@@ -113,6 +134,13 @@ export default function CompanyManager() {
   };
 
   async function save() {
+    if (
+      protectedProfile &&
+      !window.confirm(
+        "Authorize this change to the protected ShopTantra profile?",
+      )
+    )
+      return;
     setBusy(true);
     setError(null);
     setSuccess(null);
@@ -124,14 +152,23 @@ export default function CompanyManager() {
       const res = await fetch(url, {
         method: isCreate ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form }),
+        body: JSON.stringify({
+          ...form,
+          confirmProtected: protectedProfile ? editingId : undefined,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || "Save failed.");
         return;
       }
-      setSuccess(isCreate ? "Company created." : "Company updated.");
+      setSuccess(
+        role === "CEO_MD"
+          ? "Changes submitted for approval."
+          : isCreate
+            ? "Company created."
+            : "Company updated.",
+      );
       setCreating(false);
       setEditingId(null);
       await load();
@@ -149,13 +186,16 @@ export default function CompanyManager() {
     try {
       const res = await fetch(`/api/corporate/companies/${id}?confirm=true`, {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || "Delete failed.");
         return;
       }
-      setSuccess("Company deleted.");
+      setReason("");
+      setSuccess("Company archived.");
       setConfirmDeleteId(null);
       await load();
     } catch {
@@ -175,14 +215,55 @@ export default function CompanyManager() {
   const update = (key: keyof FormState, value: string | number | boolean) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
-  const list = records ?? [];
+  const [reason, setReason] = useState("");
+  const [history, setHistory] = useState<{
+    id: string;
+    rows: { action: string; timestamp: number; user_name: string }[];
+  } | null>(null);
+  async function review(r: CompanyRecord, operation: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      if (
+        operation !== "history" &&
+        r.systemProtected &&
+        !window.confirm("Authorize this protected ShopTantra revision?")
+      )
+        return;
+      const response = await fetch(
+        "/api/corporate/companies/" + r.id,
+        operation === "history"
+          ? { cache: "no-store" }
+          : {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                operation,
+                revision: r.revision,
+                confirmProtected: r.systemProtected ? r.id : undefined,
+              }),
+            },
+      );
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || "Request failed.");
+      if (operation === "history") setHistory({ id: r.id, rows: data.data });
+      else await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Request failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const list = (records ?? []).filter((r) => !approvals || !!r.proposal);
+  const editing = list.find((r) => r.id === editingId);
+  const protectedProfile = editing?.systemProtected === true;
   const formOpen = creating || editingId !== null;
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-extrabold text-white">
-            COMPANY MANAGEMENT
+            {approvals ? "COMPANY APPROVALS" : "COMPANY MANAGEMENT"}
           </h2>
           <p className="mt-1 text-sm text-slate-400">
             Companies, brands and ventures displayed on the public website.
@@ -211,6 +292,7 @@ export default function CompanyManager() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Company Name">
               <TextInput
+                readOnly={protectedProfile}
                 value={form.name}
                 onChange={(e) => update("name", e.target.value)}
                 required
@@ -225,7 +307,23 @@ export default function CompanyManager() {
             </Field>
           </div>
 
-          <Field label="Company image">
+          {(
+            [
+              ["legalName", "Legal name"],
+              ["contactEmail", "Contact email"],
+              ["contactNumber", "Contact number"],
+              ["address", "Company address"],
+              ["registration", "Registration information"],
+            ] as const
+          ).map(([key, label]) => (
+            <Field label={label} key={key}>
+              <TextInput
+                value={form[key]}
+                onChange={(e) => update(key, e.target.value)}
+              />
+            </Field>
+          ))}
+          <Field label="Company banner">
             <ImageUpload
               value={form.image}
               onChange={(url) => update("image", url)}
@@ -254,11 +352,13 @@ export default function CompanyManager() {
                 value={form.status}
                 onChange={(e) => update("status", e.target.value)}
               >
-                {statusOptions.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
+                {statusOptions
+                  .filter((s) => !protectedProfile || s !== "INACTIVE")
+                  .map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
               </Select>
             </Field>
           </div>
@@ -308,11 +408,15 @@ export default function CompanyManager() {
               <span className="text-sm text-slate-400">Featured</span>
             </div>
             <div className="flex items-center gap-3">
-              <Toggle
-                checked={form.isActive}
-                onChange={(v) => update("isActive", v)}
-                label="Active"
-              />
+              {protectedProfile ? (
+                <strong>Protected · always published</strong>
+              ) : (
+                <Toggle
+                  checked={form.isActive}
+                  onChange={(v) => update("isActive", v)}
+                  label="Active"
+                />
+              )}
               <span className="text-sm text-slate-400">
                 Active (public visibility)
               </span>
@@ -332,7 +436,13 @@ export default function CompanyManager() {
       ) : records === null ? (
         <LoadingState />
       ) : list.length === 0 ? (
-        <EmptyState message="No companies yet. Add the first company." />
+        <EmptyState
+          message={
+            approvals
+              ? "No changes awaiting review."
+              : "No companies yet. Add the first company."
+          }
+        />
       ) : (
         <div className="space-y-3">
           {list.map((r) => (
@@ -353,38 +463,113 @@ export default function CompanyManager() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    disabled={
+                      r.archived || (r.systemProtected && role !== "FOUNDER")
+                    }
                     onClick={() => startEdit(r)}
                     className="rounded-md border border-white/15 px-4 py-2 text-xs font-bold tracking-wide text-slate-300 transition hover:border-gold-400 hover:text-gold-300"
                   >
                     EDIT
                   </button>
-                  {confirmDeleteId === r.id ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => void remove(r.id)}
-                        disabled={busy}
-                        className="rounded-md bg-red-500 px-4 py-2 text-xs font-bold tracking-wide text-white transition hover:bg-red-400"
-                      >
-                        CONFIRM DELETE
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="rounded-md border border-white/15 px-4 py-2 text-xs font-bold tracking-wide text-slate-400"
-                      >
-                        CANCEL
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(r.id)}
-                      className="rounded-md border border-red-500/40 px-4 py-2 text-xs font-bold tracking-wide text-red-300 transition hover:border-red-400 hover:text-red-200"
-                    >
-                      DELETE
-                    </button>
+                  <button
+                    type="button"
+                    onClick={() => void review(r, "history")}
+                  >
+                    History
+                  </button>
+                  {r.archived && <small>Archived · {r.archiveReason}</small>}
+                  {r.proposal && (
+                    <details>
+                      <summary>
+                        {r.approved ? "Approved changes" : "Awaiting approval"}
+                      </summary>
+                      <dl>
+                        {Object.entries(r.proposal).map(([k, v]) => (
+                          <div key={k}>
+                            <dt>{k}</dt>
+                            <dd>{String(v)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      {role !== "CEO_MD" && !r.approved && (
+                        <button
+                          disabled={busy}
+                          onClick={() => void review(r, "approve")}
+                        >
+                          Approve changes
+                        </button>
+                      )}
+                      {role !== "CEO_MD" && (
+                        <button
+                          disabled={busy}
+                          onClick={() => void review(r, "reject")}
+                        >
+                          Reject changes
+                        </button>
+                      )}
+                      {r.approved && (
+                        <button
+                          disabled={busy}
+                          onClick={() => void review(r, "publish")}
+                        >
+                          Publish approved changes
+                        </button>
+                      )}
+                    </details>
                   )}
+                  {history?.id === r.id && (
+                    <ul>
+                      {history.rows.length ? (
+                        history.rows.map((h, i) => (
+                          <li key={i}>
+                            {new Date(h.timestamp).toLocaleString()} ·{" "}
+                            {h.action} · {h.user_name}
+                          </li>
+                        ))
+                      ) : (
+                        <li>No history recorded.</li>
+                      )}
+                    </ul>
+                  )}
+                  {role === "FOUNDER" &&
+                    !r.archived &&
+                    r.id.toLowerCase() !== "shoptantra" &&
+                    r.name.trim().toLowerCase() !== "shoptantra" &&
+                    (confirmDeleteId === r.id ? (
+                      <>
+                        <label>
+                          Reason for archiving{" "}
+                          <input
+                            maxLength={500}
+                            value={reason}
+                            onChange={(e) => setReason(e.target.value)}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => void remove(r.id)}
+                          disabled={busy}
+                          className="rounded-md bg-red-500 px-4 py-2 text-xs font-bold tracking-wide text-white transition hover:bg-red-400"
+                        >
+                          CONFIRM ARCHIVE
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="rounded-md border border-white/15 px-4 py-2 text-xs font-bold tracking-wide text-slate-400"
+                        >
+                          CANCEL
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(r.id)}
+                        className="rounded-md border border-red-500/40 px-4 py-2 text-xs font-bold tracking-wide text-red-300 transition hover:border-red-400 hover:text-red-200"
+                      >
+                        ARCHIVE
+                      </button>
+                    ))}
                 </div>
               </div>
             </div>

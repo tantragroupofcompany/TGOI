@@ -30,7 +30,7 @@ export default async function CorporateDashboardPage() {
           TANTRA GROUP OF INDUSTRIES
         </p>
         <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-          CORPORATE MANAGEMENT SYSTEM
+          {ROLE_LABELS[session.role]} Dashboard
         </h1>
         <p className="mt-3 text-slate-300">
           Welcome,{" "}

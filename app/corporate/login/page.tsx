@@ -1,10 +1,13 @@
-import { backendEnabled } from "@/lib/backend-mode";
+import { corporateAuthEnabled } from "@/lib/backend-mode";
+import { getDb } from "@/lib/db";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { getSession } from "@/lib/auth/session";
 import CorporateLoginForm from "@/components/corporate/CorporateLoginForm";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Corporate Access",
@@ -24,8 +27,19 @@ export const metadata: Metadata = {
  * registration, no self-signup, and no demo credentials.
  */
 export default async function CorporateLoginPage() {
-  const enabled = backendEnabled();
-  const session = await getSession();
+  let enabled = false;
+  let session = null;
+  if (corporateAuthEnabled()) {
+    try {
+      const account = await getDb().prepare(
+        "SELECT 1 AS ready FROM corporate_users WHERE is_active=1 AND role IN ('FOUNDER','CEO_MD','CHAIRMAN') AND password_hash IS NOT NULL LIMIT 1",
+      ).get();
+      enabled = Boolean(account);
+      if (enabled) session = await getSession();
+    } catch {
+      enabled = false;
+    }
+  }
   if (session) {
     redirect("/corporate/dashboard");
   }

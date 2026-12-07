@@ -68,6 +68,10 @@ export function validateCompany(input: unknown): Validated<CompanyInput> {
   const website = optionalString(record.website, 500);
   if (website && !isUrl(website))
     return { ok: false, error: "Website URL is invalid." };
+  if (record.contactEmail && !isEmail(String(record.contactEmail)))
+    return { ok: false, error: "Invalid contact email." };
+  if (record.contactNumber && !isPhone(String(record.contactNumber)))
+    return { ok: false, error: "Invalid contact number." };
   if (!isOneOf(record.status, COMPANY_STATUSES)) {
     return { ok: false, error: "Company status is invalid." };
   }
@@ -75,6 +79,12 @@ export function validateCompany(input: unknown): Validated<CompanyInput> {
     ok: true,
     data: {
       name: String(record.name).trim(),
+      legalName: optionalString(record.legalName, 500),
+      contactEmail: optionalString(record.contactEmail, 500),
+      contactNumber: optionalString(record.contactNumber, 500),
+      address: optionalString(record.address, 500),
+      registration: optionalString(record.registration, 500),
+
       image: optionalString(record.image, 500),
       logo: optionalString(record.logo, 500),
       shortDescription: optionalString(record.shortDescription),

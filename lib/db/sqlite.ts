@@ -54,7 +54,7 @@ export function getDb(): Database.DatabaseSync {
     const version = Number(
       handle.prepare("PRAGMA user_version").get()?.user_version,
     );
-    if (version > 4) throw new Error("Unsupported database version.");
+    if (version > 5) throw new Error("Unsupported database version.");
     if (version === 0) {
       if (existing)
         handle.prepare("VACUUM INTO ?").run(path + ".backup-" + Date.now());
@@ -143,6 +143,25 @@ export function getDb(): Database.DatabaseSync {
         insert.run(id, section, title, body, now, now - i),
       );
       handle.exec("PRAGMA user_version=4; COMMIT");
+    }
+    if (version < 5) {
+      if (existing && version === 4)
+        handle.prepare("VACUUM INTO ?").run(path + ".backup-" + Date.now());
+      handle.exec(`BEGIN IMMEDIATE;
+ALTER TABLE companies ADD COLUMN legal_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN contact_email TEXT NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN contact_number TEXT NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN address TEXT NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN registration TEXT NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN revision TEXT NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN proposal TEXT NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN archive_reason TEXT NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE companies ADD COLUMN approved INTEGER NOT NULL DEFAULT 0;
+CREATE TRIGGER shoptantra_no_replace BEFORE INSERT ON companies WHEN EXISTS(SELECT 1 FROM companies c WHERE c.id=NEW.id AND (lower(c.id)='shoptantra' OR lower(trim(c.name))='shoptantra')) BEGIN SELECT RAISE(ABORT,'Protected company'); END;
+CREATE TRIGGER shoptantra_keep BEFORE DELETE ON companies WHEN (lower(trim(OLD.name))='shoptantra' OR lower(OLD.id)='shoptantra') BEGIN SELECT RAISE(ABORT,'Protected company'); END;
+CREATE TRIGGER shoptantra_visible BEFORE UPDATE ON companies WHEN (lower(trim(OLD.name))='shoptantra' OR lower(OLD.id)='shoptantra') AND (NEW.id<>OLD.id OR NEW.name<>OLD.name OR NEW.archived<>0 OR NEW.is_active<>1 OR NEW.status NOT IN ('LIVE','DEVELOPMENT','COMING_SOON')) BEGIN SELECT RAISE(ABORT,'Protected company'); END;
+PRAGMA user_version=5; COMMIT`);
     }
     db = handle;
     return db;

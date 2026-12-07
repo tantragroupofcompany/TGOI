@@ -1,8 +1,12 @@
 import "server-only";
+import {
+  reserveAccountAttempt,
+  clearAccountAttempts,
+} from "@/lib/security/rate-limit";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { ACCESS_CODE_ENV, GENERIC_LOGIN_ERROR } from "@/lib/auth/constants";
 import { recordActivity } from "@/lib/security/activity-log";
-import { getUserForLogin, updateLastLogin } from "@/lib/auth/users";
+import { getUserForLogin } from "@/lib/auth/users";
 import type { CorporateRole } from "@/lib/auth/permissions";
 
 /**
@@ -79,6 +83,10 @@ export async function authenticateCorporateUser(input: {
 
   // 4. Verify password hash (constant-time via bcrypt).
   const { verifyPassword } = await import("@/lib/auth/password");
+  if (!(await reserveAccountAttempt(user.id))) {
+    await recordActivity("LOGIN_FAILED", user.id);
+    return genericFailure;
+  }
   const passwordOk = await verifyPassword(input.password, user.passwordHash);
   if (!passwordOk) {
     await recordActivity("LOGIN_FAILED", user.id);
@@ -93,8 +101,7 @@ export async function authenticateCorporateUser(input: {
   }
 
   // 6. Record a successful login and refresh the last-login timestamp.
-  await recordActivity("LOGIN_SUCCESS", user.id);
-  await updateLastLogin(user.id, Date.now());
+  await clearAccountAttempts(user.id);
 
   return {
     ok: true,

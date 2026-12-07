@@ -1,7 +1,11 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { transaction, getDb, type DbRow } from "@/lib/db";
-import type { LeadershipRecord, CompanyRecord } from "@/lib/content/types";
+import type {
+  LeadershipRecord,
+  CompanyRecord,
+  CompanyInput,
+} from "@/lib/content/types";
 import { validateLeadership, validateCompany } from "@/lib/content/validators";
 import {
   recordActivity,
@@ -201,6 +205,21 @@ export async function deleteLeadership(
 function mapCompanyRow(row: DbRow): CompanyRecord {
   return {
     id: String(row.id),
+    systemProtected:
+      String(row.id).toLowerCase() === "shoptantra" ||
+      String(row.name).trim().toLowerCase() === "shoptantra",
+    legalName: String(row.legal_name ?? ""),
+    contactEmail: String(row.contact_email ?? ""),
+    contactNumber: String(row.contact_number ?? ""),
+    address: String(row.address ?? ""),
+    registration: String(row.registration ?? ""),
+    archived: Number(row.archived) === 1,
+    archiveReason: String(row.archive_reason || ""),
+    revision: String(row.revision || ""),
+    approved: Number(row.approved) === 1,
+    proposal: row.proposal
+      ? (JSON.parse(String(row.proposal)) as CompanyInput)
+      : null,
     name: String(row.name ?? ""),
     image: String(row.image || ""),
     logo: String(row.logo ?? ""),
@@ -239,13 +258,14 @@ function loggedCompanyWrite<T>(
   action: string,
   id: string,
   operation: () => Promise<T>,
+  note: string | null = null,
 ): Promise<T> {
   const db = getDb();
   return transaction(async () => {
     const result = await operation();
     await db
       .prepare(
-        "INSERT INTO activity_logs(id,timestamp,action,user_id,user_name,role,module,target,status) VALUES(?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO activity_logs(id,timestamp,action,user_id,user_name,role,module,target,status,meta) VALUES(?,?,?,?,?,?,?,?,?,?)",
       )
       .run(
         randomUUID(),
@@ -257,111 +277,181 @@ function loggedCompanyWrite<T>(
         "COMPANY_MANAGEMENT",
         id,
         "success",
+        note,
       );
     return result;
   });
 }
 
-export async function createCompany(
-  input: unknown,
-  actor: Actor,
-): Promise<CompanyRecord> {
-  const validated = validateCompany(input);
-  if (!validated.ok) throw new Error(validated.error);
-  const d = validated.data;
-
-  const handle = getDb();
-  const id = randomUUID();
-  const ts = now();
+const canApprove = (actor: Actor) =>
+  ["FOUNDER", "CHAIRMAN"].includes(actor.role);
+function requireExecutive(actor: Actor) {
+  if (!canApprove(actor) && actor.role !== "CEO_MD")
+    throw Error("Executive access required.");
+}
+function validateProfile(input: unknown, existing?: CompanyRecord) {
+  const v = validateCompany(input);
+  if (!v.ok) throw Error(v.error);
+  if (
+    existing &&
+    (existing.id.toLowerCase() === "shoptantra" ||
+      existing.name.trim().toLowerCase() === "shoptantra")
+  ) {
+    if (
+      v.data.name !== existing.name ||
+      !v.data.isActive ||
+      v.data.status === "INACTIVE"
+    )
+      throw Error(
+        "ShopTantra must remain published with its protected identity.",
+      );
+  } else if (v.data.name.toLowerCase() === "shoptantra")
+    throw Error("ShopTantra already has a protected identity.");
+  return v.data;
+}
+// Serialize the read/decision/write sequence on each adapter, including revision checks.
+async function lockCompany(id: string) {
+  await getDb()
+    .prepare("UPDATE companies SET updated_at=updated_at WHERE id=?")
+    .run(id);
+  const r = await getCompany(id);
+  if (r?.archived) throw Error("Archived companies cannot be changed.");
+  return r;
+}
+async function propose(id: string, d: CompanyInput) {
+  await getDb()
+    .prepare("UPDATE companies SET proposal=?,revision=?,approved=0 WHERE id=?")
+    .run(JSON.stringify(d), randomUUID(), id);
+}
+async function saveProfile(id: string, d: CompanyInput) {
+  await getDb()
+    .prepare(
+      `UPDATE companies SET name=?,image=?,logo=?,short_description=?,full_description=?,category=?,website=?,status=?,founded=?,display_order=?,featured=?,is_active=?,legal_name=?,contact_email=?,contact_number=?,address=?,registration=?,updated_at=?,revision='',proposal='',approved=0 WHERE id=?`,
+    )
+    .run(
+      d.name,
+      d.image || "",
+      d.logo,
+      d.shortDescription,
+      d.fullDescription,
+      d.category,
+      d.website,
+      d.status,
+      d.founded || null,
+      d.displayOrder,
+      +d.featured,
+      +d.isActive,
+      d.legalName,
+      d.contactEmail,
+      d.contactNumber,
+      d.address,
+      d.registration,
+      now(),
+      id,
+    );
+}
+export async function createCompany(input: unknown, actor: Actor) {
+  requireExecutive(actor);
+  const d = validateProfile(input),
+    id = randomUUID(),
+    ts = now();
   return loggedCompanyWrite(actor, "COMPANY_CREATED", id, async () => {
-    await handle
+    await getDb()
       .prepare(
-        `INSERT INTO companies
-        (id, name, image, logo, short_description, full_description, category, website, status, founded,
-         display_order, featured, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        "INSERT INTO companies(id,name,is_active,created_at,updated_at) VALUES(?,?,0,?,?)",
       )
-      .run(
-        id,
-        d.name,
-        d.image || "",
-        d.logo,
-        d.shortDescription,
-        d.fullDescription,
-        d.category,
-        d.website,
-        d.status,
-        d.founded || null,
-        d.displayOrder,
-        d.featured ? 1 : 0,
-        d.isActive ? 1 : 0,
-        ts,
-        ts,
-      );
-    const created = await getCompany(id);
-    if (!created) throw new Error("Failed to create company.");
-    return created;
+      .run(id, d.name, ts, ts);
+    if (canApprove(actor)) await saveProfile(id, d);
+    else await propose(id, d);
+    return getCompany(id);
   });
 }
-
-export async function updateCompany(
-  id: string,
-  input: unknown,
-  actor: Actor,
-): Promise<CompanyRecord | null> {
-  const validated = validateCompany(input);
-  if (!validated.ok) throw new Error(validated.error);
-  const d = validated.data;
-
-  const handle = getDb();
-  const existing = (await handle
-    .prepare("SELECT * FROM companies WHERE id = ?")
-    .get(id)) as DbRow | undefined;
-  if (!existing) return null;
-
-  return loggedCompanyWrite(actor, "COMPANY_UPDATED", id, async () => {
-    await handle
-      .prepare(
-        `UPDATE companies SET
-        name = ?, image = ?, logo = ?, short_description = ?, full_description = ?, category = ?,
-        website = ?, status = ?, founded = ?, display_order = ?, featured = ?, is_active = ?, updated_at = ?
-       WHERE id = ?`,
+export async function updateCompany(id: string, input: unknown, actor: Actor) {
+  requireExecutive(actor);
+  const op =
+    input && typeof input === "object" && "operation" in input
+      ? String(input.operation)
+      : "edit";
+  if (!["approve", "publish", "reject", "edit"].includes(op))
+    throw Error("Unknown operation.");
+  if (["approve", "reject"].includes(op) && !canApprove(actor))
+    throw Error("Founder or Chairman approval required.");
+  const action =
+    op === "edit"
+      ? canApprove(actor)
+        ? "COMPANY_UPDATED"
+        : "COMPANY_SUBMITTED"
+      : "COMPANY_" + op.toUpperCase();
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw Error("Company details are required.");
+  return loggedCompanyWrite(actor, action, id, async () => {
+    const r = await lockCompany(id);
+    if (!r) throw Error("Company not found.");
+    if (
+      r.systemProtected &&
+      (actor.role !== "FOUNDER" ||
+        !("confirmProtected" in input) ||
+        input.confirmProtected !== id)
+    )
+      throw Error("Explicit Founder confirmation required for ShopTantra.");
+    if (op === "edit") {
+      const data = validateProfile({ ...r, ...(input as object) }, r);
+      if (canApprove(actor)) await saveProfile(id, data);
+      else await propose(id, data);
+    } else {
+      if (
+        !r.proposal ||
+        r.revision !== (input as { revision?: string }).revision
       )
-      .run(
-        d.name,
-        d.image || "",
-        d.logo,
-        d.shortDescription,
-        d.fullDescription,
-        d.category,
-        d.website,
-        d.status,
-        d.founded || null,
-        d.displayOrder,
-        d.featured ? 1 : 0,
-        d.isActive ? 1 : 0,
-        now(),
-        id,
-      );
-    const updated = await getCompany(id);
-    return updated;
+        throw Error("This proposal has changed. Reload before reviewing.");
+      if (op === "approve")
+        await getDb()
+          .prepare("UPDATE companies SET approved=1 WHERE id=?")
+          .run(id);
+      if (op === "reject")
+        await getDb()
+          .prepare(
+            "UPDATE companies SET proposal='',revision='',approved=0 WHERE id=?",
+          )
+          .run(id);
+      if (op === "publish") {
+        if (!r.approved) throw Error("Approval required before publication.");
+        await saveProfile(id, validateProfile(r.proposal, r));
+      }
+    }
+    return getCompany(id);
   });
 }
-
-export async function deleteCompany(
-  id: string,
-  actor: Actor,
-): Promise<boolean> {
-  const handle = getDb();
-  const existing = (await handle
-    .prepare("SELECT * FROM companies WHERE id = ?")
-    .get(id)) as DbRow | undefined;
-  if (!existing) return false;
-  return loggedCompanyWrite(actor, "COMPANY_DELETED", id, async () => {
-    await handle
-      .prepare("DELETE FROM website_links WHERE company_id = ?")
-      .run(id);
-    await handle.prepare("DELETE FROM companies WHERE id = ?").run(id);
-    return true;
-  });
+export async function archiveCompany(id: string, reason: string, actor: Actor) {
+  if (actor.role !== "FOUNDER") throw Error("Founder authorization required.");
+  if (!reason.trim() || reason.length > 500)
+    throw Error("Enter an archive reason (1–500 characters).");
+  return loggedCompanyWrite(
+    actor,
+    "COMPANY_ARCHIVED",
+    id,
+    async () => {
+      const r = await lockCompany(id);
+      if (!r) throw Error("Company not found.");
+      if (
+        r.id.toLowerCase() === "shoptantra" ||
+        r.name.trim().toLowerCase() === "shoptantra"
+      )
+        throw Error("ShopTantra cannot be archived.");
+      await getDb()
+        .prepare(
+          "UPDATE companies SET archived=1,archive_reason=?,is_active=0,revision='',proposal='',approved=0,updated_at=? WHERE id=?",
+        )
+        .run(reason.trim(), now(), id);
+      return true;
+    },
+    JSON.stringify({ reason: reason.trim() }),
+  );
+}
+export async function companyHistory(id: string) {
+  return getDb()
+    .prepare(
+      "SELECT action,timestamp,user_name FROM activity_logs WHERE module='COMPANY_MANAGEMENT' AND target=? ORDER BY timestamp DESC LIMIT 100",
+    )
+    .all(id);
 }

@@ -26,10 +26,11 @@ try {
     "ok",
   );
   assert.equal(src.prepare("PRAGMA foreign_key_check").all().length, 0);
-  assert.equal(
-    src.prepare("PRAGMA user_version").get().user_version,
-    4,
-    "Upgrade a disposable copy to v4 before importing.",
+  const version = src.prepare("PRAGMA user_version").get().user_version;
+  assert.ok([4, 5].includes(version), "Expected a verified v4 or v5 snapshot");
+  const governance = readFileSync(
+    new URL("../migrations/003-company-governance.sql", import.meta.url),
+    "utf8",
   );
   assert.deepEqual(
     src
@@ -47,6 +48,7 @@ try {
   await pg.query("SET LOCAL search_path TO public");
   // Plain CREATE (no IF NOT EXISTS) makes collisions fail without changing pre-existing objects.
   await pg.query(schema);
+  if (version === 5) await pg.query(governance);
   for (const t of tables) {
     const cols = src
       .prepare("pragma table_info(" + quote(t) + ")")
@@ -97,6 +99,7 @@ try {
       throw Error("Record count mismatch");
     console.log(t + ": " + n + " verified");
   }
+  if (version === 4) await pg.query(governance);
   await pg.query("COMMIT");
   console.log("Committed verified import.");
 } catch (e) {

@@ -51,7 +51,11 @@ export default function CorporateLoginForm() {
       if (res.status === 428) setChange(true);
       const data: { error?: string } = await res.json().catch(() => ({}));
       // The server never reveals which field failed.
-      setError(data.error || "Invalid corporate access credentials.");
+      setError(
+        res.status >= 500
+          ? "Sign-in service unavailable. Please try again later."
+          : data.error || "Invalid corporate access credentials.",
+      );
     } catch {
       setError("Could not reach the authentication service. Please try again.");
     } finally {
@@ -229,7 +233,7 @@ export default function CorporateLoginForm() {
             SIGNING IN…
           </>
         ) : (
-          "SECURE LOGIN"
+          "Sign In"
         )}
       </button>
 

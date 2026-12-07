@@ -25,11 +25,19 @@ try {
   let id;
   if (operation === "create") {
     if (
-      !["FOUNDER", "CHAIRMAN", "CEO_MD", "CEO", "MD"].includes(role) ||
+      !["FOUNDER", "CHAIRMAN", "CEO_MD"].includes(role) ||
       !name?.trim() ||
       !/^\w[\w.-]{1,63}$/.test(username)
     )
       throw Error("Invalid account fields.");
+    if (/^postgres(?:ql)?:/.test(path))
+      await db.exec("LOCK TABLE corporate_users IN SHARE ROW EXCLUSIVE MODE");
+    if (
+      await db
+        .prepare("SELECT id FROM corporate_users WHERE role=? LIMIT 1")
+        .get(role)
+    )
+      throw Error("This role already has an account.");
     id = randomUUID();
     await db
       .prepare(
@@ -45,6 +53,7 @@ try {
         now,
         now,
       );
+    await db.prepare("INSERT INTO settings(key,value) VALUES(?,?)").run("rotate:" + id, "1");
   } else {
     const account = await db
       .prepare(
@@ -58,6 +67,11 @@ try {
         "UPDATE corporate_users SET password_hash=?,updated_at=? WHERE id=?",
       )
       .run(hash, now, id);
+    await db
+      .prepare(
+        "INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+      )
+      .run("rotate:" + id, "1");
     await db.prepare("DELETE FROM corporate_sessions WHERE user_id=?").run(id);
   }
   await db
@@ -73,9 +87,9 @@ try {
       "SUCCESS",
     );
   await db.exec("COMMIT");
-} catch (e) {
+} catch {
   await db.exec("ROLLBACK");
-  throw e;
+  throw Error("Account change refused; no changes committed.");
 } finally {
   await db.close();
 }

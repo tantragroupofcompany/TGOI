@@ -57,9 +57,9 @@ export async function DELETE(req: NextRequest) {
     key = "images/" + name;
   const used = await db
     .prepare(
-      "SELECT id FROM companies WHERE logo=? OR image=? UNION ALL SELECT id FROM leadership_members WHERE photo=? UNION ALL SELECT id FROM editorial WHERE image=? UNION ALL SELECT CAST(id AS TEXT) FROM branding WHERE logo_path=? OR favicon_path=? LIMIT 1",
+      "SELECT id FROM companies WHERE logo=? OR image=? OR proposal LIKE ? UNION ALL SELECT id FROM leadership_members WHERE photo=? UNION ALL SELECT id FROM editorial WHERE image=? UNION ALL SELECT CAST(id AS TEXT) FROM branding WHERE logo_path=? OR favicon_path=? LIMIT 1",
     )
-    .get(url, url, url, url, url, url);
+    .get(url, url, '%"' + url + '"%', url, url, url, url);
   if (used)
     return fail("Remove this image from its profile before deleting it.", 409);
   if (!(await db.prepare("SELECT key FROM media_assets WHERE key=?").get(key)))

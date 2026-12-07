@@ -6,8 +6,7 @@ import { randomUUID } from "node:crypto";
 import { getDb, transaction } from "@/lib/db";
 import { createSession } from "@/lib/auth/session";
 import {
-  isRateLimited,
-  recordAttempt,
+  reserveIpAttempt,
   resetAttempts,
 } from "@/lib/security/rate-limit";
 import { GENERIC_LOGIN_ERROR } from "@/lib/auth/constants";
@@ -22,10 +21,21 @@ function getIp(req: NextRequest): string {
 }
 
 export async function POST(req: NextRequest) {
+  try {
+    return await login(req);
+  } catch {
+    console.error("Corporate login service could not complete a request.");
+    return NextResponse.json(
+      { error: "Sign-in service unavailable. Please try again later." },
+      { status: 503 },
+    );
+  }
+}
+async function login(req: NextRequest) {
   const ip = getIp(req);
 
   // Reasonable brute-force protection.
-  if (await isRateLimited(ip)) {
+  if (!(await reserveIpAttempt(ip))) {
     return NextResponse.json(
       { error: "Too many login attempts. Please try again later." },
       { status: 429 },
@@ -42,11 +52,9 @@ export async function POST(req: NextRequest) {
   // Input validation (server-side, never trusted client input).
   const validated = validateCorporateLoginInput(body);
   if (!validated.ok) {
-    await recordAttempt(ip);
     return NextResponse.json({ error: GENERIC_LOGIN_ERROR }, { status: 400 });
   }
 
-  await recordAttempt(ip);
 
   const result = await authenticateCorporateUser({
     accessCode: validated.data.accessCode,
@@ -88,10 +96,11 @@ export async function POST(req: NextRequest) {
     // The conditional write also locks the account against concurrent reset or deactivation.
     const claimed = await db
       .prepare(
-        "UPDATE corporate_users SET password_hash=? WHERE id=? AND password_hash=? AND is_active=1",
+        "UPDATE corporate_users SET password_hash=?,last_login_at=? WHERE id=? AND password_hash=? AND is_active=1",
       )
       .run(
         hash || result.authenticatedHash,
+        Date.now(),
         result.userId,
         result.authenticatedHash,
       );
@@ -114,6 +123,9 @@ export async function POST(req: NextRequest) {
           "success",
         );
     }
+    await db.prepare(
+      "INSERT INTO activity_logs(id,timestamp,action,user_id,module,status) VALUES(?,?,?,?,?,?)",
+    ).run(randomUUID(), Date.now(), "LOGIN_SUCCESS", result.userId, "Security", "success");
     await createSession(result);
     return true;
   });
